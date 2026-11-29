@@ -600,6 +600,19 @@ function playEntrance() {
     setTimeout(() => replayBtn.classList.add('show'), 500);
   }, 4550);
 }
+function handleAfterSplash() {
+  window.splashDone = true;
+  if (!window.authChecked) return;
+
+  if (window.currentUser) {
+    window.location.replace("/shoten.html");
+  } else {
+    const wrapper = window.authWrapper || document.getElementById("auth-wrapper");
+    if (wrapper) {
+      wrapper.style.display = "block";
+    }
+  }
+}
 
 playEntrance();
 replayBtn.addEventListener('click', playEntrance);
@@ -624,22 +637,16 @@ replayBtn.addEventListener('click', playEntrance);
   const splash = document.getElementById("splash");
 const authWrapper = document.getElementById("auth-wrapper");
 
-onAuthStateChanged(auth, (user) => {
-  currentUser = user;
-  authChecked = true;
+window.splashDone = false;
+window.authChecked = false;
+window.currentUser = null;
+window.authWrapper = typeof authWrapper !== "undefined" ? authWrapper : document.getElementById("auth-wrapper");
 
-  if (user) {
-    window.location.replace("/shoten.html");
-    } else {
-    if (splash) {
-      splash.classList.add("fade-out");
-      setTimeout(() => {
-        splash.style.display = "none";
-      }, 500);
-    }
-    if (authWrapper) {
-      authWrapper.style.display = "block";
-    }
+onAuthStateChanged(auth, (user) => {
+  window.currentUser = user;
+  window.authChecked = true;
+  if (window.splashDone) {
+    window.handleAfterSplash();
   }
 });
 
