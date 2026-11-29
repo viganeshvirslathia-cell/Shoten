@@ -621,15 +621,28 @@ replayBtn.addEventListener('click', playEntrance);
 
   const firebaseApp = initializeApp(firebaseConfig);
   const auth = getAuth(firebaseApp);
+  const splash = document.getElementById("splash");
+const authWrapper = document.getElementById("auth-wrapper");
 
-  onAuthStateChanged(auth, (user) => {
-    currentUser = user;
-    authChecked = true;
-    if (pendingAfterSplash) {
-      pendingAfterSplash = false;
-      handleAfterSplash();
+onAuthStateChanged(auth, (user) => {
+  currentUser = user;
+  authChecked = true;
+
+  if (user) {
+    window.location.replace("/shoten.html");
+    } else {
+    if (splash) {
+      splash.classList.add("fade-out");
+      setTimeout(() => {
+        splash.style.display = "none";
+      }, 500);
     }
-  });
+    if (authWrapper) {
+      authWrapper.style.display = "block";
+    }
+  }
+});
+
 </script>
 </body>
 </html>
