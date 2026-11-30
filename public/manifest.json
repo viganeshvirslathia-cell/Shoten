@@ -16,8 +16,10 @@
     }
   ],
   "start_url": "/index.html",
+  "scope": "/",
   "background_color": "#d95b2b",
   "theme_color": "#d95b2b",
   "display": "standalone",
   "orientation": "portrait"
 }
+
