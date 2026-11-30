@@ -272,6 +272,8 @@ function rank(){const p=L.points(),lv=p>=250?'Gold':p>=100?'Silver':'Bronze',nx=
 function set(){return `<div class="card">${fld('sn','Shop name','text',S.shop.name)}${fld('sp','Shop phone','tel',S.shop.phone)}${sel('th','Theme',[['auto','Match system'],['light','Light'],['dark','Dark']],S.theme)}<div style="height:12px"></div><button class="btn full" data-a="saveSet">Save settings</button></div>
  <div class="card"><button class="btn sec full" data-a="export">Export backup (JSON)</button><div style="height:10px"></div><button class="btn red full" data-a="reset">Reset demo data…</button>
  <div style="height:10px"></div>
+<button class="btn sec full" type="button" data-a="lang">Language: ${esc(S.language||'English')}</button>
+<div style="height:10px"></div>
 
 <button class="btn sec full" type="button"
   onclick="window.shotenLogout()">
@@ -358,7 +360,25 @@ onAuthStateChanged(auth, async (user) => {
 
   
   localStorage.setItem("shoten_offline_access", "yes");
-  
+    try {
+    window.shotenSaveLanguage = async (lang) => {
+      try {
+        await setDoc(shopProfileRef(user), { language: lang }, { merge: true });
+      } catch (error) {
+        console.error("Language save failed:", error);
+      }
+    };
+
+    const profileSnap = await getDoc(shopProfileRef(user));
+    if (profileSnap.exists() && profileSnap.data().language) {
+      const current = window.shotenGetData();
+      if (current.language !== profileSnap.data().language) {
+        current.language = profileSnap.data().language;
+        window.shotenApplyCloudData(current);
+        localStorage.setItem(KEY, JSON.stringify(current));
+      }
+    }
+
   try {
 
     // Enable cloud saving for this user's shop
