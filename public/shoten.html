@@ -66,7 +66,7 @@ const inr=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
 const DAY=864e5,day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()},isT=t=>day0(t)===day0(Date.now());
 const fmtD=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
 const ACC={Cash:'cash',UPI:'upi',Card:'bank',Bank:'bank'};
-function seed(){const n=Date.now();return{shop:{name:'My Kirana Store',phone:''},theme:'auto',open:{cash:5000,upi:0,bank:10000},
+function seed(){const n=Date.now();return{shop:{name:'My Kirana Store',phone:''},theme:'auto',language:'English',open:{cash:5000,upi:0,bank:10000},
 products:[{id:'p1',name:'Basmati Rice 1kg',cost:70,price:90,stock:40,min:10},{id:'p2',name:'Toor Dal 1kg',cost:120,price:145,stock:6,min:10},{id:'p3',name:'Amul Milk 500ml',cost:25,price:28,stock:0,min:12},{id:'p4',name:'Parle-G Biscuit',cost:8,price:10,stock:80,min:20}],
 customers:[{id:'c1',name:'Ramesh Sharma',phone:'',open:300}],suppliers:[{id:'s1',name:'Gupta Wholesale',phone:'',open:0}],
 sales:[],purchases:[],expenses:[],cpay:[],spay:[]}}
