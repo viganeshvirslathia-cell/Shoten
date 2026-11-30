@@ -197,8 +197,20 @@ done(){if(busy)return;busy=true;try{
  S.sales.push({id:uid(),t:Date.now(),items:cart.map(i=>({...i})),total,method:pm,cid});cart=[];pm='Cash';save();toast('Sale of '+inr(total)+' recorded');render()}finally{setTimeout(()=>busy=false,400)}},
 theme(){S.theme=isDark()?'light':'dark';save();render()},reset(){modal('Reset demo data','<p>This erases ALL records on this device and restores the demo data. This cannot be undone.</p>','Reset everything',()=>{S=seed();cart=[];ask=[];toast('Demo data restored')})},
 saveSet(){S.shop.name=v('sn').trim()||'My Shop';S.shop.phone=v('sp').trim();S.theme=v('th');save();render();toast('Settings saved')},
-lang(){const langs=['English','Hindi'];modal('App language',sel('lg','Choose language',langs,S.language||'English'),'Save',()=>{S.language=v('lg');window.shotenSaveLanguage&&window.shotenSaveLanguage(S.language);toast('Language updated to '+S.language)})},
-export(){const a=document.createElement('a');a.href='data:application/json,'+encodeURIComponent(JSON.stringify(S,null,1));a.download='shoten-backup.json';a.click()},
+lang(){
+  const base=['English','हिंदी (Hindi)','اردو (Urdu)','বাংলা (Bengali)','తెలుగు (Telugu)','मराठी (Marathi)','தமிழ் (Tamil)','ગુજરાતી (Gujarati)'];
+  const current=S.language||'English';
+  const langs=base.includes(current)?base:[current,...base];
+  modal('App language',sel('lg','Choose language',langs,current),'Save',()=>{
+    S.language=v('lg');
+    save();
+    window.shotenSaveLanguage&&window.shotenSaveLanguage(S.language);
+    render();
+    toast('Language updated to '+S.language);
+  });
+},
+
+  export(){const a=document.createElement('a');a.href='data:application/json,'+encodeURIComponent(JSON.stringify(S,null,1));a.download='shoten-backup.json';a.click()},
 ask(d){const T=L.today(),o=L.owed();const A={
  sold:'You sold '+inr(T.sales)+' today in '+T.sl.length+' bill(s).',
  restock:(()=>{const l=S.products.filter(p=>p.stock<=p.min);return l.length?'Restock: '+l.map(p=>p.name+' ('+p.stock+' left)').join(', ')+'.':'Nothing needs restocking right now.'})(),
@@ -348,6 +360,7 @@ const auth = getAuth(app);
   const db = getFirestore(app);
 const cloudRef = (user) =>
   doc(db, "shops", user.uid, "appData", "dashboard");
+const shopProfileRef = (user) => doc(db, "shops", user.uid);
 
   
 
@@ -360,9 +373,7 @@ onAuthStateChanged(auth, async (user) => {
 
   
   localStorage.setItem("shoten_offline_access", "yes");
-    try {
     window.shotenSaveLanguage = async (lang) => {
-      try {
         await setDoc(shopProfileRef(user), { language: lang }, { merge: true });
       } catch (error) {
         console.error("Language save failed:", error);
