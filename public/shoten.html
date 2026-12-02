@@ -1,4 +1,4 @@
-ì<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shoten</title>
@@ -354,29 +354,28 @@ function res(q=''){const el=$('#res');if(!el)return;const l=S.products.filter(p=
 function home(){const T=L.today(),low=S.products.filter(p=>p.stock>0&&p.stock<=p.min),out=S.products.filter(p=>p.stock<=0),big=L.owed().filter(x=>x[1]>=1000);
  const days=[...Array(7)].map((_,i)=>{const d=day0(Date.now())-(6-i)*DAY;return[d,S.sales.filter(s=>day0(s.t)===d).reduce((a,s)=>a+s.total,0)]}),mx=Math.max(1,...days.map(x=>x[1]));
  const al=[...out.map(p=>[p.name+' is out of stock','b']),...low.map(p=>[p.name+' is running low ('+p.stock+' left)','w']),...big.map(x=>[x[0].name+' owes '+inr(x[1]),'w'])];
- return `<div class="card hero"><div class="lbl">Today’s sales</div><div class="big">${inr(T.sales)}</div><div style="margin-top:6px"><span class="lbl">Estimated profit</span> <b style="font-size:18px">${inr(T.net)}</b> · ${T.sl.length} bills</div></div>
- <div class="grid">${card('Expenses',inr(T.exp))}${card('Stock value',inr(L.invVal()))}${card('Customers owe',inr(L.owed().reduce((a,x)=>a+x[1],0)),'o')}${card('You owe suppliers',inr(L.payable()),'r')}</div>
- <h3 style="margin:18px 0 8px">Quick actions</h3><div class="qa"><button data-a="tab" data-t="bill"><b>＋</b>New sale</button><button data-a="f" data-n="product"><b>▢</b>Add product</button><button data-a="f" data-n="customer"><b>☺</b>Add customer</button><button data-a="f" data-n="purchase"><b>⇩</b>Purchase</button><button data-a="f" data-n="expense"><b>₹</b>Expense</button>
-<button data-a="tab" data-t="more" data-s="reports"><b>▤</b>Reports</button>
+ <h3 style="margin:18px 0 8px">${t('quick_actions')}</h3>
+<button data-a="tab" data-t="more" data-s="repo
 
- 
 <div class="home-bottom">
 <section class="home-panel">
-<h3>Needs attention</h3>
-<div class="card">${al.length?al.map(a=>`<div class="row"><div>${esc(a[0])}</div>${bg(a[1]==='b'?'Urgent':'Check',a[1])}</div>`).join(''):'<div class="empty">All clear. Nothing needs action.</div>'}</div>
+<h3>${t('needs_attention')}</h3>
+<div class="card">${al.length?al.map(a=>`<div c
 </section>
 <section class="home-panel">
-<h3>Last 7 days</h3>
-<div class="card"><div class="bars">${days.map(x=>`<div><i style="height:${Math.round(x[1]/mx*70)}px"></i>${fmtD(x[0]).split(' ')[0]}</div>`).join('')}</div></div>
-</section>
+<h3>${t('last_7_days')}</h3>
+<div class="card"><div class="bars">${days.map(
 </div>`}
 
 function bill(){const pmb=['Cash','UPI','Card','Bank','Udhaar'];
  return `<div class="card"><label for="srch" style="margin-top:0">Find product</label><input id="srch" placeholder="Search products" autocomplete="off"><div id="res"></div></div>
- <div class="card"><h3>Bill</h3>${cart.length?cart.map((i,k)=>`<div class="row"><div><b>${esc(i.name)}</b><div class="lbl">₹ <input data-c="price" data-i="${k}" type="number" min="0" step="any" value="${i.price}" style="width:90px;min-height:36px" aria-label="Price"> each</div></div><div style="text-align:right"><div><button class="btn sec sm" data-a="qty" data-i="${k}" data-d="-1" aria-label="Less">−</button> <b>${i.qty}</b> <button class="btn sec sm" data-a="qty" data-i="${k}" data-d="1" aria-label="More">+</button></div><b>${inr(i.qty*i.price)}</b></div></div>`).join(''):'<div class="empty">No items yet. Search and add a product above.</div>'}
- <div class="row"><b>Total</b><span class="big">${inr(cartTotal())}</span></div>
- ${fld('cn','Customer name (blank = walk-in)','text','','list="cl" autocomplete="off"')}<datalist id="cl">${S.customers.map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist>
- <label>Payment</label><div class="pills">${pmb.map(m=>`<button class="${m===pm?'on':''}" data-a="pm" data-m="${m}">${m}</button>`).join('')}</div>
+<div class="card"><h3>${t('bill')}</h3>${cart.length?c
+<div class="row"><b>${t('total')}</b><span class="big">$
+${fld('cn',t('customer_name_walkin'),'te
+<label>${t('payment')}</label><div class="pills">${pmb.m
+
+
+
  <button class="btn full" data-a="done">Complete sale</button></div>`}
 function stock(){return `<div class="grid" style="margin-bottom:12px"><button class="btn" data-a="f" data-n="product">Add product</button>${card('Inventory value',inr(L.invVal()))}</div><div class="card">${S.products.length?S.products.map(p=>{const [s,c]=L.status(p);return `<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">Sell ${inr(p.price)} · Cost ${inr(p.cost)} · ${p.stock} units</div></div><div style="text-align:right">${bg(s,c)}<br><button class="btn sec sm" style="margin-top:4px" data-a="f" data-n="restock" data-id="${p.id}">+ Stock</button></div></div>`}).join(''):'<div class="empty">No products yet. Add your first product.</div>'}</div>`}
 function khata(){const tot=S.customers.reduce((a,c)=>a+Math.max(0,L.custBal(c)),0);
@@ -498,12 +497,10 @@ onAuthStateChanged(auth, async (user) => {
   
   localStorage.setItem("shoten_offline_access", "yes");
     window.shotenSaveLanguage = async (lang) => {
-      if (typeof applyTranslations === "function") applyTranslations(lang);
-        await setDoc(shopProfileRef(user), { language: lang }, { merge: true });
-      } catch (error) {
-        console.error("Language save failed:", error);
-      }
-    };
+  if (typeof applyTranslations === "function") applyTranslations(lang);
+  if (typeof render === "function") render();
+};
+
 
     const profileSnap = await getDoc(shopProfileRef(user));
     if (profileSnap.exists() && profileSnap.data().language) {
