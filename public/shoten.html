@@ -52,14 +52,138 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
 @media(min-width:700px){.qa{grid-template-columns:repeat(6,1fr)}}
 </style></head><body>
-<header><div><h1 id="hn"></h1><small>Shoten · prototype, data stays on this device</small>
-<small id="syncStatus" style="display:block;margin-top:5px;color:#DD5F2C">
+<header><div><h1 id="hn"></h1>
+<small data-i18n="checking_connection"id="syncStatus" style="display:block;margin-top:5px;color:#DD5F2C">
   Checking connection...
 </small></div><div style="display:flex;align-items:center;gap:12px"><div style="text-align:right"><small>Cash in hand</small><b id="hc"></b></div><button id="tg" class="tg" data-a="theme" type="button"></button><button id="installBtn" class="tg" type="button" aria-label="Download app" title="Download App"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></button>
 </div></header>
 <main id="app"></main>
 <nav id="nav"></nav><div id="modal"></div><div id="toast" role="status"></div>
 <script>
+const I18N = {
+  en: {
+    checking_connection: "Checking connection...",
+    cash_in_hand: "Cash in hand",
+    shop_name: "Shop name",
+    choose_language: "Choose language",
+    cancel: "Cancel",
+    save: "Save",
+    dashboard_title: "Main Dashboard",
+    add_sale: "Add Sale",
+    search_placeholder: "Search..."
+  },
+  hi: {
+    checking_connection: "कनेक्शन जांचा जा रहा है...",
+    cash_in_hand: "हाथ में नकदी",
+    shop_name: "दुकान का नाम",
+    choose_language: "भाषा चुनें",
+    cancel: "रद्द करें",
+    save: "सहेजें",
+    dashboard_title: "मुख्य डैशबोर्ड",
+    add_sale: "बिक्री जोड़ें",
+    search_placeholder: "खोजें..."
+  },
+  ur: {
+    checking_connection: "کنکشن چیک کیا جا رہا ہے...",
+    cash_in_hand: "ہاتھ میں نقدی",
+    shop_name: "دکان کا نام",
+    choose_language: "زبان منتخب کریں",
+    cancel: "منسوخ کریں",
+    save: "محفوظ کریں",
+    dashboard_title: "مرکزی ڈیش بورڈ",
+    add_sale: "فروخت شامل کریں",
+    search_placeholder: "تلاش کریں..."
+  },
+  bn: {
+    checking_connection: "সংযোগ পরীক্ষা করা হচ্ছে...",
+    cash_in_hand: "হাতে নগদ",
+    shop_name: "দোকানের নাম",
+    choose_language: "ভাষা নির্বাচন করুন",
+    cancel: "বাতিল করুন",
+    save: "সংরক্ষণ করুন",
+    dashboard_title: "মূল ড্যাশবোর্ড",
+    add_sale: "বিক্রয় যোগ করুন",
+    search_placeholder: "অনুসন্ধান করুন..."
+  },
+  te: {
+    checking_connection: "కనెక్షన్ తనిఖీ చేయబడుతోంది...",
+    cash_in_hand: "చేతిలో నగదు",
+    shop_name: "దుకాణం పేరు",
+    choose_language: "భాషను ఎంచుకోండి",
+    cancel: "రద్దు చేయండి",
+    save: "సేవ్ చేయండి",
+    dashboard_title: "ప్రధాన డాష్‌బోర్డ్",
+    add_sale: "అమ్మకం జోడించండి",
+    search_placeholder: "వెతకండి..."
+  },
+  mr: {
+    checking_connection: "कनेक्शन तपासले जात आहे...",
+    cash_in_hand: "हातातील रोख",
+    shop_name: "दुकानाचे नाव",
+    choose_language: "भाषा निवडा",
+    cancel: "रद्द करा",
+    save: "जतन करा",
+    dashboard_title: "मुख्य डॅशबोर्ड",
+    add_sale: "विक्री जोडा",
+    search_placeholder: "शोधा..."
+  },
+  ta: {
+    checking_connection: "இணைப்பு சரிபார்க்கப்படுகிறது...",
+    cash_in_hand: "கையிருப்பு பணம்",
+    shop_name: "கடையின் பெயர்",
+    choose_language: "மொழியைத் தேர்ந்தெடுக்கவும்",
+    cancel: "ரத்து செய்",
+    save: "சேமி",
+    dashboard_title: "முதன்மை முகப்பு",
+    add_sale: "விற்பனை சேர்",
+    search_placeholder: "தேடுக..."
+  },
+  gu: {
+    checking_connection: "કનેક્શન તપાસાઈ રહ્યું છે...",
+    cash_in_hand: "હાથ પર રોકડ",
+    shop_name: "દુકાનનું નામ",
+    choose_language: "ભાષા પસંદ કરો",
+    cancel: "રદ કરો",
+    save: "સાચવો",
+    dashboard_title: "મુખ્ય ડેશબોર્ડ",
+    add_sale: "વેચાણ ઉમેરો",
+    search_placeholder: "શોધો..."
+  }
+};
+
+const LANG_KEY = "shoten_lang";
+
+function getCurrentLang() {
+  const saved = localStorage.getItem(LANG_KEY);
+  return I18N[saved] ? saved : "en";
+}
+
+function t(key) {
+  const lang = getCurrentLang();
+  const dict = I18N[lang] || I18N.en;
+  return dict[key] ?? I18N.en[key] ?? key;
+}
+
+function applyTranslations(lang) {
+  const chosen = I18N[lang] ? lang : "en";
+  localStorage.setItem(LANG_KEY, chosen);
+  document.documentElement.lang = chosen;
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    el.textContent = t(key);
+  });
+
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-placeholder");
+    el.setAttribute("placeholder", t(key));
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  applyTranslations(getCurrentLang());
+});
+
 const KEY='shoten_dashboard_v3',$=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
@@ -374,6 +498,7 @@ onAuthStateChanged(auth, async (user) => {
   
   localStorage.setItem("shoten_offline_access", "yes");
     window.shotenSaveLanguage = async (lang) => {
+      if (typeof applyTranslations === "function") applyTranslations(lang);
         await setDoc(shopProfileRef(user), { language: lang }, { merge: true });
       } catch (error) {
         console.error("Language save failed:", error);
