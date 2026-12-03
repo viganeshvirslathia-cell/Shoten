@@ -351,33 +351,147 @@ const bg=(t,c='')=>`<span class="badge ${c}">${t}</span>`;
 const card=(l,val,c='')=>`<div class="card"><div class="lbl">${l}</div><div class="mid ${c}">${val}</div></div>`;
 function res(q=''){const el=$('#res');if(!el)return;const l=S.products.filter(p=>p.name.toLowerCase().includes(q.trim().toLowerCase()));
  el.innerHTML=l.length?l.map(p=>`<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">${inr(p.price)} · ${p.stock} in stock</div></div><button class="btn sm" data-a="add" data-id="${p.id}" ${p.stock<=0?'disabled style="opacity:.4"':''}>Add</button></div>`).join(''):'<div class="empty">No matching product.</div>'}
-function home(){const T=L.today(),low=S.products.filter(p=>p.stock>0&&p.stock<=p.min),out=S.products.filter(p=>p.stock<=0),big=L.owed().filter(x=>x[1]>=1000);
- const days=[...Array(7)].map((_,i)=>{const d=day0(Date.now())-(6-i)*DAY;return[d,S.sales.filter(s=>day0(s.t)===d).reduce((a,s)=>a+s.total,0)]}),mx=Math.max(1,...days.map(x=>x[1]));
- const al=[...out.map(p=>[p.name+' is out of stock','b']),...low.map(p=>[p.name+' is running low ('+p.stock+' left)','w']),...big.map(x=>[x[0].name+' owes '+inr(x[1]),'w'])];
-  return `              
- <h3 style="margin:18px 0 8px">${t('quick_actions')}</h3>
-<button data-a="tab" data-t="more" data-s="repo
+function home(){
+  const T=L.today();
+  const low=S.products.filter(p=>p.stock>0&&p.stock<=p.min);
+  const out=S.products.filter(p=>p.stock<=0);
+  const big=L.owed().filter(x=>x[1]>=1000);
 
-<div class="home-bottom">
-<section class="home-panel">
-<h3>${t('needs_attention')}</h3>
-<div class="card">${al.length?al.map(a=>`<div c
-</section>
-<section class="home-panel">
-<h3>${t('last_7_days')}</h3>
-<div class="card"><div class="bars">${days.map(
-</div>`}
+  const days=[...Array(7)].map((_,i)=>{
+    const d=day0(Date.now())-(6-i)*DAY;
+    return [d,S.sales.filter(s=>day0(s.t)===d).reduce((a,s)=>a+s.total,0)];
+  });
 
-function bill(){const pmb=['Cash','UPI','Card','Bank','Udhaar'];
- return `<div class="card"><label for="srch" style="margin-top:0">Find product</label><input id="srch" placeholder="Search products" autocomplete="off"><div id="res"></div></div>
-<div class="card"><h3>${t('bill')}</h3>${cart.length?c
-<div class="row"><b>${t('total')}</b><span class="big">$
-${fld('cn',t('customer_name_walkin'),'te
-<label>${t('payment')}</label><div class="pills">${pmb.m
+  const mx=Math.max(1,...days.map(x=>x[1]));
 
+  const al=[
+    ...out.map(p=>[p.name+' is out of stock','b']),
+    ...low.map(p=>[p.name+' is running low ('+p.stock+' left)','w']),
+    ...big.map(x=>[x[0].name+' owes '+inr(x[1]),'w'])
+  ];
 
+  return `
+    <div class="card hero">
+      <div class="lbl">Today's sales</div>
+      <div class="big">${inr(T.sales)}</div>
+      <div>${T.sl.length} bills recorded today</div>
+    </div>
 
- <button class="btn full" data-a="done">Complete sale</button></div>`}
+    <div class="grid">
+      ${card('Estimated profit',inr(T.net),T.net<0?'r':'g')}
+      ${card('Inventory value',inr(L.invVal()))}
+      ${card('Customer Udhaar',inr(L.owed().reduce((a,x)=>a+x[1],0)),'o')}
+      ${card('Supplier payable',inr(L.payable()),'r')}
+    </div>
+
+    <h3 style="margin:18px 0 8px">Quick actions</h3>
+    <div class="qa">
+      <button data-a="tab" data-t="bill"><b>＋</b>New sale</button>
+      <button data-a="f" data-n="product"><b>＋</b>Add product</button>
+      <button data-a="f" data-n="customer"><b>＋</b>Add customer</button>
+      <button data-a="f" data-n="expense"><b>＋</b>Add expense</button>
+      <button data-a="tab" data-t="stock"><b>▦</b>Inventory</button>
+      <button data-a="tab" data-t="more"><b>•••</b>More tools</button>
+    </div>
+
+    <div class="home-bottom">
+      <section class="home-panel">
+        <h3 style="margin:18px 0 8px">Needs attention</h3>
+        <div class="card">
+          ${al.length
+            ? al.map(a=>`<div class="row">${esc(a[0])}${bg(a[1]==='b'?'Out':'Check',a[1])}</div>`).join('')
+            : '<div class="empty">Everything looks good right now.</div>'}
+        </div>
+      </section>
+
+      <section class="home-panel">
+        <h3 style="margin:18px 0 8px">Last 7 days</h3>
+        <div class="card">
+          <div class="bars">
+            ${days.map(x=>`
+              <div>
+                <i style="height:${Math.max(3,x[1]/mx*70)}px"></i>
+                ${fmtD(x[0])}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function bill(){
+  const pmb=['Cash','UPI','Card','Bank','Udhaar'];
+
+  return `
+    <div class="card">
+      <label for="srch" style="margin-top:0">Find product</label>
+      <input id="srch" placeholder="Search products" autocomplete="off">
+      <div id="res"></div>
+    </div>
+
+    <div class="card">
+      <h3>New bill</h3>
+
+      ${cart.length ? cart.map((i,index)=>`
+        <div class="row">
+          <div style="flex:1">
+            <b>${esc(i.name)}</b>
+            <div class="lbl">${inr(i.price)} each</div>
+
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value="${i.price}"
+              data-c="price"
+              data-i="${index}"
+              aria-label="Selling price"
+              style="margin-top:6px"
+            >
+          </div>
+
+          <div style="text-align:center">
+            <button class="btn sec sm"
+              data-a="qty" data-i="${index}" data-d="-1">−</button>
+
+            <b style="padding:0 8px">${i.qty}</b>
+
+            <button class="btn sec sm"
+              data-a="qty" data-i="${index}" data-d="1">+</button>
+          </div>
+
+          <b>${inr(i.qty*i.price)}</b>
+        </div>
+      `).join('') : '<div class="empty">Your bill is empty. Search and add products.</div>'}
+
+      <div class="row">
+        <b>Total</b>
+        <span class="big">${inr(cartTotal())}</span>
+      </div>
+
+      ${fld('cn','Customer name (optional)','text','','autocomplete="off"')}
+
+      <label>Payment method</label>
+
+      <div class="pills">
+        ${pmb.map(m=>`
+          <button
+            class="${pm===m?'on':''}"
+            data-a="pm"
+            data-m="${m}"
+            type="button"
+          >${m}</button>
+        `).join('')}
+      </div>
+
+      <button class="btn full" data-a="done" type="button">
+        Complete sale
+      </button>
+    </div>
+  `;
+}
 function stock(){return `<div class="grid" style="margin-bottom:12px"><button class="btn" data-a="f" data-n="product">Add product</button>${card('Inventory value',inr(L.invVal()))}</div><div class="card">${S.products.length?S.products.map(p=>{const [s,c]=L.status(p);return `<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">Sell ${inr(p.price)} · Cost ${inr(p.cost)} · ${p.stock} units</div></div><div style="text-align:right">${bg(s,c)}<br><button class="btn sec sm" style="margin-top:4px" data-a="f" data-n="restock" data-id="${p.id}">+ Stock</button></div></div>`}).join(''):'<div class="empty">No products yet. Add your first product.</div>'}</div>`}
 function khata(){const tot=S.customers.reduce((a,c)=>a+Math.max(0,L.custBal(c)),0);
  return `<div class="grid" style="margin-bottom:12px"><button class="btn" data-a="f" data-n="customer">Add customer</button>${card('Total Udhaar',inr(tot),'o')}</div><div class="card">${S.customers.length?S.customers.map(c=>{const b=L.custBal(c),op=openIds[c.id];
