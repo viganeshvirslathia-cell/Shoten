@@ -503,7 +503,8 @@ onAuthStateChanged(auth, async (user) => {
 };
 
 
-    const profileSnap = await getDoc(shopProfileRef(user));
+    try {
+  const profileSnap = await getDoc(shopProfileRef(user));
     if (profileSnap.exists() && profileSnap.data().language) {
       const current = window.shotenGetData();
       if (current.language !== profileSnap.data().language) {
@@ -513,7 +514,6 @@ onAuthStateChanged(auth, async (user) => {
       }
     }
 
-  try {
 
     // Enable cloud saving for this user's shop
     window.shotenCloudSave = async (data) => {
