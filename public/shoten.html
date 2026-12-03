@@ -354,6 +354,7 @@ function res(q=''){const el=$('#res');if(!el)return;const l=S.products.filter(p=
 function home(){const T=L.today(),low=S.products.filter(p=>p.stock>0&&p.stock<=p.min),out=S.products.filter(p=>p.stock<=0),big=L.owed().filter(x=>x[1]>=1000);
  const days=[...Array(7)].map((_,i)=>{const d=day0(Date.now())-(6-i)*DAY;return[d,S.sales.filter(s=>day0(s.t)===d).reduce((a,s)=>a+s.total,0)]}),mx=Math.max(1,...days.map(x=>x[1]));
  const al=[...out.map(p=>[p.name+' is out of stock','b']),...low.map(p=>[p.name+' is running low ('+p.stock+' left)','w']),...big.map(x=>[x[0].name+' owes '+inr(x[1]),'w'])];
+  return `              
  <h3 style="margin:18px 0 8px">${t('quick_actions')}</h3>
 <button data-a="tab" data-t="more" data-s="repo
 
