@@ -187,12 +187,21 @@ function getCurrentLang() {
   return LANGUAGES[saved] ? saved : "en";
 }
 
+
 function t(key) {
+  const codes = Object.keys(LANGUAGES);
   const lang = getCurrentLang();
-  const values = TRANSLATIONS[key];
-  if (!values) return key;
-  return values[Object.keys(LANGUAGES).indexOf(lang)] || key;
+  const index = codes.indexOf(lang);
+
+  for (const [english, values] of Object.entries(TRANSLATIONS)) {
+    if (key === english) {
+      return values[index] || english;
+    }
+  }
+
+  return key;
 }
+
 
 function applyTranslations(lang) {
   if (!LANGUAGES[lang]) lang = "en";
