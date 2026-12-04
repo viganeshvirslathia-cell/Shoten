@@ -60,129 +60,185 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 <main id="app"></main>
 <nav id="nav"></nav><div id="modal"></div><div id="toast" role="status"></div>
 <script>
-const I18N = {
-  en: {
-    checking_connection: "Checking connection...",
-    cash_in_hand: "Cash in hand",
-    shop_name: "Shop name",
-    choose_language: "Choose language",
-    cancel: "Cancel",
-    save: "Save",
-    dashboard_title: "Main Dashboard",
-    add_sale: "Add Sale",
-    search_placeholder: "Search..."
-  },
-  hi: {
-    checking_connection: "कनेक्शन जांचा जा रहा है...",
-    cash_in_hand: "हाथ में नकदी",
-    shop_name: "दुकान का नाम",
-    choose_language: "भाषा चुनें",
-    cancel: "रद्द करें",
-    save: "सहेजें",
-    dashboard_title: "मुख्य डैशबोर्ड",
-    add_sale: "बिक्री जोड़ें",
-    search_placeholder: "खोजें..."
-  },
-  ur: {
-    checking_connection: "کنکشن چیک کیا جا رہا ہے...",
-    cash_in_hand: "ہاتھ میں نقدی",
-    shop_name: "دکان کا نام",
-    choose_language: "زبان منتخب کریں",
-    cancel: "منسوخ کریں",
-    save: "محفوظ کریں",
-    dashboard_title: "مرکزی ڈیش بورڈ",
-    add_sale: "فروخت شامل کریں",
-    search_placeholder: "تلاش کریں..."
-  },
-  bn: {
-    checking_connection: "সংযোগ পরীক্ষা করা হচ্ছে...",
-    cash_in_hand: "হাতে নগদ",
-    shop_name: "দোকানের নাম",
-    choose_language: "ভাষা নির্বাচন করুন",
-    cancel: "বাতিল করুন",
-    save: "সংরক্ষণ করুন",
-    dashboard_title: "মূল ড্যাশবোর্ড",
-    add_sale: "বিক্রয় যোগ করুন",
-    search_placeholder: "অনুসন্ধান করুন..."
-  },
-  te: {
-    checking_connection: "కనెక్షన్ తనిఖీ చేయబడుతోంది...",
-    cash_in_hand: "చేతిలో నగదు",
-    shop_name: "దుకాణం పేరు",
-    choose_language: "భాషను ఎంచుకోండి",
-    cancel: "రద్దు చేయండి",
-    save: "సేవ్ చేయండి",
-    dashboard_title: "ప్రధాన డాష్‌బోర్డ్",
-    add_sale: "అమ్మకం జోడించండి",
-    search_placeholder: "వెతకండి..."
-  },
-  mr: {
-    checking_connection: "कनेक्शन तपासले जात आहे...",
-    cash_in_hand: "हातातील रोख",
-    shop_name: "दुकानाचे नाव",
-    choose_language: "भाषा निवडा",
-    cancel: "रद्द करा",
-    save: "जतन करा",
-    dashboard_title: "मुख्य डॅशबोर्ड",
-    add_sale: "विक्री जोडा",
-    search_placeholder: "शोधा..."
-  },
-  ta: {
-    checking_connection: "இணைப்பு சரிபார்க்கப்படுகிறது...",
-    cash_in_hand: "கையிருப்பு பணம்",
-    shop_name: "கடையின் பெயர்",
-    choose_language: "மொழியைத் தேர்ந்தெடுக்கவும்",
-    cancel: "ரத்து செய்",
-    save: "சேமி",
-    dashboard_title: "முதன்மை முகப்பு",
-    add_sale: "விற்பனை சேர்",
-    search_placeholder: "தேடுக..."
-  },
-  gu: {
-    checking_connection: "કનેક્શન તપાસાઈ રહ્યું છે...",
-    cash_in_hand: "હાથ પર રોકડ",
-    shop_name: "દુકાનનું નામ",
-    choose_language: "ભાષા પસંદ કરો",
-    cancel: "રદ કરો",
-    save: "સાચવો",
-    dashboard_title: "મુખ્ય ડેશબોર્ડ",
-    add_sale: "વેચાણ ઉમેરો",
-    search_placeholder: "શોધો..."
-  }
+
+const LANGUAGES = {
+  en: "English",
+  hi: "हिंदी (Hindi)",
+  ur: "اردو (Urdu)",
+  bn: "বাংলা (Bengali)",
+  te: "తెలుగు (Telugu)",
+  mr: "मराठी (Marathi)",
+  ta: "தமிழ் (Tamil)",
+  gu: "ગુજરાતી (Gujarati)"
 };
 
 const LANG_KEY = "shoten_lang";
 
+const TRANSLATIONS = {
+  "Cash in hand": [
+    "Cash in hand", "हाथ में नकदी", "ہاتھ میں نقدی",
+    "হাতে নগদ", "చేతిలో నగదు", "हातातील रोख",
+    "கையிருப்பு பணம்", "હાથ પર રોકડ"
+  ],
+  "Today's sales": [
+    "Today's sales", "आज की बिक्री", "آج کی فروخت",
+    "আজকের বিক্রয়", "నేటి అమ్మకాలు", "आजची विक्री",
+    "இன்றைய விற்பனை", "આજનું વેચાણ"
+  ],
+  "Estimated profit": [
+    "Estimated profit", "अनुमानित लाभ", "متوقع منافع",
+    "আনুমানিক লাভ", "అంచనా లాభం", "अंदाजित नफा",
+    "மதிப்பிடப்பட்ட லாபம்", "અંદાજિત નફો"
+  ],
+  "Inventory value": [
+    "Inventory value", "स्टॉक का मूल्य", "اسٹاک کی مالیت",
+    "মজুদের মূল্য", "నిల్వ విలువ", "साठ्याचे मूल्य",
+    "சரக்கு மதிப்பு", "સ્ટોકનું મૂલ્ય"
+  ],
+  "Customer Udhaar": [
+    "Customer Udhaar", "ग्राहक उधार", "گاہک کا ادھار",
+    "গ্রাহকের বাকি", "కస్టమర్ బాకీ", "ग्राहक उधारी",
+    "வாடிக்கையாளர் கடன்", "ગ્રાહકનું ઉધાર"
+  ],
+  "Supplier payable": [
+    "Supplier payable", "सप्लायर का बकाया", "سپلائر کا بقایا",
+    "সরবরাহকারীর পাওনা", "సరఫరాదారుకు బాకీ", "पुरवठादाराचे देणे",
+    "சப்ளையருக்கு செலுத்த வேண்டியது", "સપ્લાયરનું બાકી"
+  ],
+  "Quick actions": [
+    "Quick actions", "त्वरित कार्य", "فوری کام",
+    "দ্রুত কাজ", "త్వరిత చర్యలు", "जलद कृती",
+    "விரைவு செயல்கள்", "ઝડપી કાર્યો"
+  ],
+  "New sale": [
+    "New sale", "नई बिक्री", "نئی فروخت",
+    "নতুন বিক্রয়", "కొత్త అమ్మకం", "नवीन विक्री",
+    "புதிய விற்பனை", "નવું વેચાણ"
+  ],
+  "Add product": [
+    "Add product", "उत्पाद जोड़ें", "پروڈکٹ شامل کریں",
+    "পণ্য যোগ করুন", "ఉత్పత్తిని జోడించండి", "उत्पादन जोडा",
+    "பொருளைச் சேர்", "ઉત્પાદન ઉમેરો"
+  ],
+  "Add customer": [
+    "Add customer", "ग्राहक जोड़ें", "گاہک شامل کریں",
+    "গ্রাহক যোগ করুন", "కస్టమర్‌ను జోడించండి", "ग्राहक जोडा",
+    "வாடிக்கையாளரைச் சேர்", "ગ્રાહક ઉમેરો"
+  ],
+  "Add expense": [
+    "Add expense", "खर्च जोड़ें", "اخراجات شامل کریں",
+    "খরচ যোগ করুন", "ఖర్చును జోడించండి", "खर्च जोडा",
+    "செலவைச் சேர்", "ખર્ચ ઉમેરો"
+  ],
+  "Needs attention": [
+    "Needs attention", "ध्यान देने की आवश्यकता", "توجہ کی ضرورت",
+    "মনোযোগ প্রয়োজন", "శ్రద్ధ అవసరం", "लक्ष देण्याची गरज",
+    "கவனம் தேவை", "ધ્યાન આપવાની જરૂર"
+  ],
+  "Last 7 days": [
+    "Last 7 days", "पिछले 7 दिन", "گزشتہ 7 دن",
+    "গত ৭ দিন", "గత 7 రోజులు", "मागील ७ दिवस",
+    "கடந்த 7 நாட்கள்", "છેલ્લા 7 દિવસ"
+  ],
+  "Home": [
+    "Home", "होम", "ہوم", "হোম", "హోమ్", "होम",
+    "முகப்பு", "હોમ"
+  ],
+  "Bill": [
+    "Bill", "बिल", "بل", "বিল", "బిల్లు", "बिल",
+    "பில்", "બિલ"
+  ],
+  "Stock": [
+    "Stock", "स्टॉक", "اسٹاک", "স্টক", "స్టాక్",
+    "साठा", "சரக்கு", "સ્ટોક"
+  ],
+  "Khata": [
+    "Khata", "खाता", "کھاتہ", "খাতা", "ఖాతా",
+    "खाते", "கணக்கு", "ખાતું"
+  ],
+  "More": [
+    "More", "और", "مزید", "আরও", "మరిన్ని",
+    "अधिक", "மேலும்", "વધુ"
+  ],
+  "Choose language": [
+    "Choose language", "भाषा चुनें", "زبان منتخب کریں",
+    "ভাষা নির্বাচন করুন", "భాషను ఎంచుకోండి",
+    "भाषा निवडा", "மொழியைத் தேர்ந்தெடுக்கவும்",
+    "ભાષા પસંદ કરો"
+  ],
+  "Cancel": [
+    "Cancel", "रद्द करें", "منسوخ کریں", "বাতিল করুন",
+    "రద్దు చేయండి", "रद्द करा", "ரத்து செய்", "રદ કરો"
+  ],
+  "Save": [
+    "Save", "सहेजें", "محفوظ کریں", "সংরক্ষণ করুন",
+    "సేవ్ చేయండి", "जतन करा", "சேமி", "સાચવો"
+  ],
+  "Checking connection...": [
+    "Checking connection...", "कनेक्शन जांचा जा रहा है...",
+    "کنکشن چیک کیا جا رہا ہے...", "সংযোগ পরীক্ষা করা হচ্ছে...",
+    "కనెక్షన్ తనిఖీ చేయబడుతోంది...", "कनेक्शन तपासले जात आहे...",
+    "இணைப்பு சரிபார்க்கப்படுகிறது...", "કનેક્શન તપાસાઈ રહ્યું છે..."
+  ]
+};
+
 function getCurrentLang() {
   const saved = localStorage.getItem(LANG_KEY);
-  return I18N[saved] ? saved : "en";
+  return LANGUAGES[saved] ? saved : "en";
 }
 
 function t(key) {
   const lang = getCurrentLang();
-  const dict = I18N[lang] || I18N.en;
-  return dict[key] ?? I18N.en[key] ?? key;
+  const values = TRANSLATIONS[key];
+  if (!values) return key;
+  return values[Object.keys(LANGUAGES).indexOf(lang)] || key;
 }
 
 function applyTranslations(lang) {
-  const chosen = I18N[lang] ? lang : "en";
-  localStorage.setItem(LANG_KEY, chosen);
-  document.documentElement.lang = chosen;
+  if (!LANGUAGES[lang]) lang = "en";
 
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const key = el.getAttribute("data-i18n");
-    el.textContent = t(key);
-  });
+  localStorage.setItem(LANG_KEY, lang);
 
-  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-    const key = el.getAttribute("data-i18n-placeholder");
-    el.setAttribute("placeholder", t(key));
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
+
+  translatePage();
+}
+
+function translatePage() {
+  const walker = document.createTreeWalker(
+    document.body,
+    NodeFilter.SHOW_TEXT
+  );
+
+  let node;
+
+  while (node = walker.nextNode()) {
+    const parent = node.parentElement;
+
+    if (!parent ||
+        ["SCRIPT", "STYLE"].includes(parent.tagName) ||
+        parent.closest("#modal") === null &&
+        parent.closest("#app") === null &&
+        parent.closest("header") === null &&
+        parent.closest("nav") === null) continue;
+
+    const original = node.nodeValue.trim();
+
+    if (!original) continue;
+
+    const translated = t(original);
+
+    if (translated !== original) {
+      node.nodeValue = node.nodeValue.replace(original, translated);
+    }
+  }
+
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    el.textContent = t(el.dataset.i18n);
   });
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  applyTranslations(getCurrentLang());
-});
 
 const KEY='shoten_dashboard_v3',$=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
