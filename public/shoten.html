@@ -180,6 +180,65 @@ const TRANSLATIONS = {
     "కనెక్షన్ తనిఖీ చేయబడుతోంది...", "कनेक्शन तपासले जात आहे...",
     "இணைப்பு சரிபார்க்கப்படுகிறது...", "કનેક્શન તપાસાઈ રહ્યું છે..."
   ]
+  "Dashboard": [
+  "Dashboard", "डैशबोर्ड", "ڈیش بورڈ", "ড্যাশবোর্ড",
+  "డ్యాష్‌బోర్డ్", "डॅशबोर्ड", "டாஷ்போர்டு", "ડેશબોર્ડ"
+],
+
+"Sales": [
+  "Sales", "बिक्री", "فروخت", "বিক্রয়",
+  "అమ్మకాలు", "विक्री", "விற்பனை", "વેચાણ"
+],
+
+"Products": [
+  "Products", "उत्पाद", "مصنوعات", "পণ্য",
+  "ఉత్పత్తులు", "उत्पादने", "பொருட்கள்", "ઉત્પાદનો"
+],
+
+"Customers": [
+  "Customers", "ग्राहक", "گاہک", "গ্রাহক",
+  "వినియోగదారులు", "ग्राहक", "வாடிக்கையாளர்கள்", "ગ્રાહકો"
+],
+
+"Suppliers": [
+  "Suppliers", "आपूर्तिकर्ता", "سپلائرز", "সরবরাহকারী",
+  "సరఫరాదారులు", "पुरवठादार", "வழங்குநர்கள்", "સપ્લાયર્સ"
+],
+
+"Expenses": [
+  "Expenses", "खर्च", "اخراجات", "খরচ",
+  "ఖర్చులు", "खर्च", "செலவுகள்", "ખર્ચ"
+],
+
+"Reports": [
+  "Reports", "रिपोर्ट", "رپورٹس", "রিপোর্ট",
+  "నివేదికలు", "अहवाल", "அறிக்கைகள்", "અહેવાલો"
+],
+
+"Settings": [
+  "Settings", "सेटिंग्स", "ترتیبات", "সেটিংস",
+  "సెట్టింగ్‌లు", "सेटिंग्ज", "அமைப்புகள்", "સેટિંગ્સ"
+],
+
+"Search": [
+  "Search", "खोजें", "تلاش کریں", "অনুসন্ধান",
+  "వెతకండి", "शोधा", "தேடுக", "શોધો"
+],
+
+"Close": [
+  "Close", "बंद करें", "بند کریں", "বন্ধ করুন",
+  "మూసివేయండి", "बंद करा", "மூடு", "બંધ કરો"
+],
+
+"Delete": [
+  "Delete", "हटाएं", "حذف کریں", "মুছুন",
+  "తొలగించండి", "हटवा", "நீக்கு", "કાઢી નાખો"
+],
+
+"Edit": [
+  "Edit", "बदलें", "ترمیم کریں", "সম্পাদনা",
+  "సవరించండి", "संपादित करा", "திருத்து", "ફેરફાર કરો"
+]
 };
 
 function getCurrentLang() {
@@ -265,8 +324,7 @@ translationObserver.observe(document.body, {
   subtree: true
 });
 
-const KEY = 'shoten_dashboard_v3';
-
+  
 const KEY='shoten_dashboard_v3',$=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
@@ -405,16 +463,29 @@ done(){if(busy)return;busy=true;try{
 theme(){S.theme=isDark()?'light':'dark';save();render()},reset(){modal('Reset demo data','<p>This erases ALL records on this device and restores the demo data. This cannot be undone.</p>','Reset everything',()=>{S=seed();cart=[];ask=[];toast('Demo data restored')})},
 saveSet(){S.shop.name=v('sn').trim()||'My Shop';S.shop.phone=v('sp').trim();S.theme=v('th');save();render();toast('Settings saved')},
 lang(){
-  const base=['English','हिंदी (Hindi)','اردو (Urdu)','বাংলা (Bengali)','తెలుగు (Telugu)','मराठी (Marathi)','தமிழ் (Tamil)','ગુજરાતી (Gujarati)'];
-  const current=S.language||'English';
-  const langs=base.includes(current)?base:[current,...base];
-  modal('App language',sel('lg','Choose language',langs,current),'Save',()=>{
-    S.language=v('lg');
-    save();
-    window.shotenSaveLanguage&&window.shotenSaveLanguage(S.language);
-    render();
-    toast('Language updated to '+S.language);
-  });
+  const langs = Object.entries(LANGUAGES).map(
+    ([code, name]) => [code, name]
+  );
+
+  const current = getCurrentLang();
+
+  modal(
+    'App language',
+    sel('lg', 'Choose language', langs, current),
+    'Save',
+    () => {
+      const selected = v('lg');
+
+      S.language = selected;
+
+      applyTranslations(selected);
+
+      save();
+      render();
+
+      toast('Language updated');
+    }
+  );
 },
 
   export(){const a=document.createElement('a');a.href='data:application/json,'+encodeURIComponent(JSON.stringify(S,null,1));a.download='shoten-backup.json';a.click()},
@@ -630,7 +701,17 @@ window.shotenApplyCloudData = (data) => {
   document.body.style.visibility = "visible";
   }
 };
-  render();
+  const savedLanguage = S.language;
+
+const languageCode = LANGUAGES[savedLanguage]
+  ? savedLanguage
+  : Object.keys(LANGUAGES).find(
+      code => LANGUAGES[code] === savedLanguage
+    ) || "en";
+
+applyTranslations(languageCode);
+
+render();
 
 // Show dashboard on this device after a previous successful login
 if (localStorage.getItem("shoten_offline_access") === "yes") {
