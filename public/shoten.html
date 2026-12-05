@@ -53,7 +53,7 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 @media(min-width:700px){.qa{grid-template-columns:repeat(6,1fr)}}
 </style></head><body>
 <header><div><h1 id="hn"></h1>
-<small data-i18n="checking_connection"id="syncStatus" style="display:block;margin-top:5px;color:#DD5F2C">
+<small data-i18n="checking_connection" id="syncStatus" style="display:block;margin-top:5px;color:#DD5F2C">
   Checking connection...
 </small></div><div style="display:flex;align-items:center;gap:12px"><div style="text-align:right"><small>Cash in hand</small><b id="hc"></b></div><button id="tg" class="tg" data-a="theme" type="button"></button><button id="installBtn" class="tg" type="button" aria-label="Download app" title="Download App"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></button>
 </div></header>
@@ -179,73 +179,61 @@ const TRANSLATIONS = {
     "کنکشن چیک کیا جا رہا ہے...", "সংযোগ পরীক্ষা করা হচ্ছে...",
     "కనెక్షన్ తనిఖీ చేయబడుతోంది...", "कनेक्शन तपासले जात आहे...",
     "இணைப்பு சரிபார்க்கப்படுகிறது...", "કનેક્શન તપાસાઈ રહ્યું છે..."
-  ]
+  ],
   "Dashboard": [
-  "Dashboard", "डैशबोर्ड", "ڈیش بورڈ", "ড্যাশবোর্ড",
-  "డ్యాష్‌బోర్డ్", "डॅशबोर्ड", "டாஷ்போர்டு", "ડેશબોર્ડ"
-],
-
-"Sales": [
-  "Sales", "बिक्री", "فروخت", "বিক্রয়",
-  "అమ్మకాలు", "विक्री", "விற்பனை", "વેચાણ"
-],
-
-"Products": [
-  "Products", "उत्पाद", "مصنوعات", "পণ্য",
-  "ఉత్పత్తులు", "उत्पादने", "பொருட்கள்", "ઉત્પાદનો"
-],
-
-"Customers": [
-  "Customers", "ग्राहक", "گاہک", "গ্রাহক",
-  "వినియోగదారులు", "ग्राहक", "வாடிக்கையாளர்கள்", "ગ્રાહકો"
-],
-
-"Suppliers": [
-  "Suppliers", "आपूर्तिकर्ता", "سپلائرز", "সরবরাহকারী",
-  "సరఫరాదారులు", "पुरवठादार", "வழங்குநர்கள்", "સપ્લાયર્સ"
-],
-
-"Expenses": [
-  "Expenses", "खर्च", "اخراجات", "খরচ",
-  "ఖర్చులు", "खर्च", "செலவுகள்", "ખર્ચ"
-],
-
-"Reports": [
-  "Reports", "रिपोर्ट", "رپورٹس", "রিপোর্ট",
-  "నివేదికలు", "अहवाल", "அறிக்கைகள்", "અહેવાલો"
-],
-
-"Settings": [
-  "Settings", "सेटिंग्स", "ترتیبات", "সেটিংস",
-  "సెట్టింగ్‌లు", "सेटिंग्ज", "அமைப்புகள்", "સેટિંગ્સ"
-],
-
-"Search": [
-  "Search", "खोजें", "تلاش کریں", "অনুসন্ধান",
-  "వెతకండి", "शोधा", "தேடுக", "શોધો"
-],
-
-"Close": [
-  "Close", "बंद करें", "بند کریں", "বন্ধ করুন",
-  "మూసివేయండి", "बंद करा", "மூடு", "બંધ કરો"
-],
-
-"Delete": [
-  "Delete", "हटाएं", "حذف کریں", "মুছুন",
-  "తొలగించండి", "हटवा", "நீக்கு", "કાઢી નાખો"
-],
-
-"Edit": [
-  "Edit", "बदलें", "ترمیم کریں", "সম্পাদনা",
-  "సవరించండి", "संपादित करा", "திருத்து", "ફેરફાર કરો"
-]
+    "Dashboard", "डैशबोर्ड", "ڈیش بورڈ", "ড্যাশবোর্ড",
+    "డ్యాష్‌బోర్డ్", "डॅशबोर्ड", "டாஷ்போர்டு", "ડેશબોર્ડ"
+  ],
+  "Sales": [
+    "Sales", "बिक्री", "فروخت", "বিক্রয়",
+    "అమ్మకాలు", "विक्री", "விற்பனை", "વેચાણ"
+  ],
+  "Products": [
+    "Products", "उत्पाद", "مصنوعات", "পণ্য",
+    "ఉత్పత్తులు", "उत्पादने", "பொருட்கள்", "ઉત્પાદનો"
+  ],
+  "Customers": [
+    "Customers", "ग्राहक", "گاہک", "গ্রাহক",
+    "వినియోగదారులు", "ग्राहक", "வாடிக்கையாளர்கள்", "ગ્રાહકો"
+  ],
+  "Suppliers": [
+    "Suppliers", "आपूर्तिकर्ता", "سپلائرز", "সরবরাহকারী",
+    "సరఫరాదారులు", "पुरवठादार", "வழங்குநர்கள்", "સપ્લાયર્સ"
+  ],
+  "Expenses": [
+    "Expenses", "खर्च", "اخراجات", "খরচ",
+    "ఖర్చులు", "खर्च", "செலவுகள்", "ખર્ચ"
+  ],
+  "Reports": [
+    "Reports", "रिपोर्ट", "رپورٹس", "রিপোর্ট",
+    "నివేదికలు", "अहवाल", "அறிக்கைகள்", "અહેવાલો"
+  ],
+  "Settings": [
+    "Settings", "सेटिंग्स", "ترتیبات", "সেটিংস",
+    "సెట్టింగ్‌లు", "सेटिंग्ज", "அமைப்புகள்", "સેટિંગ્સ"
+  ],
+  "Search": [
+    "Search", "खोजें", "تلاش کریں", "অনুসন্ধান",
+    "వెతకండి", "शोधा", "தேடுக", "શોધો"
+  ],
+  "Close": [
+    "Close", "बंद करें", "بند کریں", "বন্ধ করুন",
+    "మూసివేయండి", "बंद करा", "மூடு", "બંધ કરો"
+  ],
+  "Delete": [
+    "Delete", "हटाएं", "حذف کریں", "মুছুন",
+    "తొలగించండి", "हटवा", "நீக்கு", "કાઢી નાખો"
+  ],
+  "Edit": [
+    "Edit", "बदलें", "ترمیم کریں", "সম্পাদনা",
+    "సవరించండి", "संपादित करा", "திருத்து", "ફેરફાર કરો"
+  ]
 };
 
 function getCurrentLang() {
   const saved = localStorage.getItem(LANG_KEY);
   return LANGUAGES[saved] ? saved : "en";
 }
-
 
 function t(key) {
   const codes = Object.keys(LANGUAGES);
@@ -261,7 +249,6 @@ function t(key) {
   return key;
 }
 
-
 function applyTranslations(lang) {
   if (!LANGUAGES[lang]) lang = "en";
 
@@ -272,7 +259,7 @@ function applyTranslations(lang) {
 
   translatePage();
 }
-  
+
 const ORIGINAL_TEXT = new WeakMap();
 function translatePage() {
   const walker = document.createTreeWalker(
@@ -287,38 +274,36 @@ function translatePage() {
 
     if (!parent ||
         ["SCRIPT", "STYLE"].includes(parent.tagName) ||
-        parent.closest("#modal") === null &&
+        (parent.closest("#modal") === null &&
         parent.closest("#app") === null &&
         parent.closest("header") === null &&
-        parent.closest("nav") === null) continue;
+        parent.closest("nav") === null)) continue;
 
-  let original = ORIGINAL_TEXT.get(node);
+    let original = ORIGINAL_TEXT.get(node);
 
-if (original === undefined) {
-  original = node.nodeValue;
-  ORIGINAL_TEXT.set(node, original);
-}
+    if (original === undefined) {
+      original = node.nodeValue;
+      ORIGINAL_TEXT.set(node, original);
+    }
 
-const trimmed = original.trim();
+    const trimmed = original.trim();
 
-if (!trimmed) continue;
+    if (!trimmed) continue;
 
-const translated = t(trimmed);
+    const translated = t(trimmed);
 
-node.nodeValue = original.replace(trimmed, translated);
-
+    node.nodeValue = original.replace(trimmed, translated);
   }
 
   document.querySelectorAll("[data-i18n]").forEach(el => {
     const translated = t(el.dataset.i18n);
 
-if (el.textContent !== translated) {
-  el.textContent = translated;
-}
+    if (el.textContent !== translated) {
+      el.textContent = translated;
+    }
   });
 }
 
-// PASTE YOUR OBSERVER CODE HERE
 const translationObserver = new MutationObserver(() => {
   translatePage();
 });
@@ -328,7 +313,6 @@ translationObserver.observe(document.body, {
   subtree: true
 });
 
-  
 const KEY='shoten_dashboard_v3',$=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
@@ -343,35 +327,34 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){S=seed()}
 const save = () => {
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
-  localStorage.setItem("shoten_local_updated_at", String(Date.now()));
+    localStorage.setItem("shoten_local_updated_at", String(Date.now()));
   } catch(e) {}
 
   const status = document.getElementById("syncStatus");
 
-if (!navigator.onLine) {
-  status.textContent = "Offline — saved on this device";
-  status.style.color = "#DD5F2C";
+  if (!navigator.onLine) {
+    status.textContent = "Offline — saved on this device";
+    status.style.color = "#DD5F2C";
+  } else if (window.shotenCloudSave) {
+    status.textContent = "Syncing...";
+    status.style.color = "#DDAA44";
 
-} else if (window.shotenCloudSave) {
-  status.textContent = "Syncing...";
-  status.style.color = "#DDAA44";
-
-  Promise.resolve(window.shotenCloudSave(S))
-    .then(() => {
-      status.textContent = "Synced";
-      status.style.color = "#36B37E";
-    })
-    .catch(() => {
-      status.textContent = "Sync pending — saved on this device";
-      status.style.color = "#DD5F2C";
-    });
-
-} else {
-  status.textContent = "Saved on this device — waiting to sync";
-  status.style.color = "#DD5F2C";
-}
+    Promise.resolve(window.shotenCloudSave(S))
+      .then(() => {
+        status.textContent = "Synced";
+        status.style.color = "#36B37E";
+      })
+      .catch(() => {
+        status.textContent = "Sync pending — saved on this device";
+        status.style.color = "#DD5F2C";
+      });
+  } else {
+    status.textContent = "Saved on this device — waiting to sync";
+    status.style.color = "#DD5F2C";
+  }
 };
-  window.addEventListener("online", async () => {
+
+window.addEventListener("online", async () => {
   const status = document.getElementById("syncStatus");
 
   if (!window.shotenCloudSave) {
@@ -396,8 +379,8 @@ window.addEventListener("offline", () => {
   const status = document.getElementById("syncStatus");
   status.textContent = "Offline — saved on this device";
   status.style.color = "#DD5F2C";
-}
-);
+});
+
 // ---- business logic (single source of truth) ----
 const L={
 custBal:c=>c.open+S.sales.filter(s=>s.cid===c.id&&s.method==='Udhaar').reduce((a,s)=>a+s.total,0)-S.cpay.filter(p=>p.cid===c.id).reduce((a,p)=>a+p.amt,0),
@@ -702,10 +685,10 @@ window.shotenApplyCloudData = (data) => {
   render();
   
   if (localStorage.getItem("shoten_offline_access") === "yes") {
-  document.body.style.visibility = "visible";
+    document.body.style.visibility = "visible";
   }
 };
-  const savedLanguage = S.language;
+const savedLanguage = S.language;
 
 const languageCode = LANGUAGES[savedLanguage]
   ? savedLanguage
@@ -725,9 +708,8 @@ if (localStorage.getItem("shoten_offline_access") === "yes") {
 
 <!-- Firebase login protection -->
 <script type="module">
-  
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-  import {
+import {
   getFirestore,
   doc,
   getDoc,
@@ -739,8 +721,7 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 
-// Copy the EXACT firebaseConfig object from shoten-login.html here.
-  const firebaseConfig = {
+const firebaseConfig = {
   apiKey: "AIzaSyD_XAHQG-Pp4cNsMf1Edj00DwOMDOW_Nps",
   authDomain: "shoten-72c98.firebaseapp.com",
   projectId: "shoten-72c98",
@@ -752,10 +733,8 @@ import {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
- window.shotenLogout = async function() {
-   
-   localStorage.removeItem("shoten_offline_access");
-   
+window.shotenLogout = async function() {
+  localStorage.removeItem("shoten_offline_access");
   try {
     await signOut(auth);
   } catch (error) {
@@ -763,30 +742,25 @@ const auth = getAuth(app);
     alert("Logout failed. Please try again.");
   }
 };
-  const db = getFirestore(app);
+const db = getFirestore(app);
 const cloudRef = (user) =>
   doc(db, "shops", user.uid, "appData", "dashboard");
 const shopProfileRef = (user) => doc(db, "shops", user.uid);
 
-  
-
 onAuthStateChanged(auth, async (user) => {
-
   if (!user) {
     window.location.replace("./shoten-login.html");
     return;
   }
 
-  
   localStorage.setItem("shoten_offline_access", "yes");
-    window.shotenSaveLanguage = async (lang) => {
-  if (typeof applyTranslations === "function") applyTranslations(lang);
-  if (typeof render === "function") render();
-};
+  window.shotenSaveLanguage = async (lang) => {
+    if (typeof applyTranslations === "function") applyTranslations(lang);
+    if (typeof render === "function") render();
+  };
 
-
-    try {
-  const profileSnap = await getDoc(shopProfileRef(user));
+  try {
+    const profileSnap = await getDoc(shopProfileRef(user));
     if (profileSnap.exists() && profileSnap.data().language) {
       const current = window.shotenGetData();
       if (current.language !== profileSnap.data().language) {
@@ -796,7 +770,6 @@ onAuthStateChanged(auth, async (user) => {
       }
     }
 
-
     // Enable cloud saving for this user's shop
     window.shotenCloudSave = async (data) => {
       try {
@@ -804,70 +777,59 @@ onAuthStateChanged(auth, async (user) => {
           data: data,
           updatedAt: Date.now()
         });
-     } catch (error) {
-  console.error("Cloud save failed:", error);
-  throw error;
-      } 
+      } catch (error) {
+        console.error("Cloud save failed:", error);
+        throw error;
+      }
     };
 
     // Check whether dashboard data already exists
     const snapshot = await getDoc(cloudRef(user));
 
     if (snapshot.exists()) {
+      const cloudDoc = snapshot.data();
+      const cloudData = cloudDoc.data;
 
-  const cloudDoc = snapshot.data();
-  const cloudData = cloudDoc.data;
-
-  const localTime = Number(
-    localStorage.getItem("shoten_local_updated_at") || 0
-  );
-
-  const cloudTime = Number(cloudDoc.updatedAt || 0);
-
-  if (cloudData && typeof cloudData === "object") {
-
-    if (localTime > cloudTime) {
-
-      // Local data is newer: upload it
-      await window.shotenCloudSave(
-        window.shotenGetData()
+      const localTime = Number(
+        localStorage.getItem("shoten_local_updated_at") || 0
       );
 
+      const cloudTime = Number(cloudDoc.updatedAt || 0);
+
+      if (cloudData && typeof cloudData === "object") {
+        if (localTime > cloudTime) {
+          // Local data is newer: upload it
+          await window.shotenCloudSave(
+            window.shotenGetData()
+          );
+        } else {
+          // Cloud data is newer or equally recent: download it
+          window.shotenApplyCloudData(cloudData);
+
+          localStorage.setItem(KEY, JSON.stringify(cloudData));
+          localStorage.setItem(
+            "shoten_local_updated_at",
+            String(cloudTime)
+          );
+        }
+      }
     } else {
-
-      // Cloud data is newer or equally recent: download it
-      window.shotenApplyCloudData(cloudData);
-
-      localStorage.setItem(KEY, JSON.stringify(cloudData));
-      localStorage.setItem(
-        "shoten_local_updated_at",
-        String(cloudTime)
-      );
-
-    }
-  }
-
-    } else {
-
       // First connection: upload existing local data
       await window.shotenCloudSave(
         window.shotenGetData()
       );
-
     }
 
     document.body.style.visibility = "visible";
-
   } catch (error) {
     console.error("Cloud connection failed:", error);
     document.body.style.visibility = "visible";
-const status = document.getElementById("syncStatus");
-if (status) {
-  status.textContent = "Offline — saved on this device";
-  status.style.color = "#DD5F2C";
-}
+    const status = document.getElementById("syncStatus");
+    if (status) {
+      status.textContent = "Offline — saved on this device";
+      status.style.color = "#DD5F2C";
+    }
   }
-
 });
 </script>
 
@@ -901,7 +863,6 @@ document.getElementById('installBtn').addEventListener('click', async () => {
       deferredPrompt = null;
     }
   } else {
-    // Fallback guide modal if already installed or browser doesn't support auto-prompt
     modal(
       'Download Shoten App', 
       '<p>To install Shoten on your device for quick offline access:</p><p><b>Android / Chrome:</b> Tap the browser menu (the three dots <b>⋮</b> at the top right) and select <b>"Install app"</b> or <b>"Add to Home screen"</b>.</p><p><b>iPhone / Safari:</b> Tap the Share button and select <b>"Add to Home Screen"</b>.</p>', 
@@ -914,3 +875,4 @@ document.getElementById('installBtn').addEventListener('click', async () => {
 
 </body>
 </html>
+
