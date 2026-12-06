@@ -43,6 +43,9 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .qa{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.qa button{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 4px;color:var(--ink);font:500 13px inherit;font-family:inherit;min-height:70px;cursor:pointer}.qa b{display:block;font-size:20px;color:var(--or)}
 .bars{display:flex;gap:6px;align-items:flex-end;height:90px}.bars div{flex:1;text-align:center;font-size:10px;color:var(--mut)}.bars i{display:block;background:var(--or);border-radius:6px 6px 0 0;min-height:3px}
 .pills{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.pills button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 14px;font:inherit;min-height:40px;cursor:pointer}.pills .on{background:var(--ink);color:var(--bg)}
+.split-box{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 12px}
+.split-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.split-grid label{margin-top:4px}
 .empty{text-align:center;color:var(--mut);padding:24px 8px}
 #modal{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:20}#modal.on{display:flex}
 #modal>div{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px;max-height:90vh;overflow:auto}
@@ -492,10 +495,26 @@ window.addEventListener("offline", () => {
 });
 
 // ---- business logic (single source of truth) ----
+const saleSplits=s=>{
+  if(s.splits&&typeof s.splits==='object'){
+    const cash=+s.splits.cash||0,upi=+s.splits.upi||0,card=+s.splits.card||0,bank=+s.splits.bank||0,udhaar=+s.splits.udhaar||0;
+    return{cash,upi,card,bank,udhaar};
+  }
+  const tot=+s.total||0;
+  return{
+    cash:s.method==='Cash'?tot:0,
+    upi:s.method==='UPI'?tot:0,
+    card:s.method==='Card'?tot:0,
+    bank:s.method==='Bank'?tot:0,
+    udhaar:s.method==='Udhaar'?tot:0
+  };
+};
+const saleUdhaarAmt=s=>saleSplits(s).udhaar;
+const salePaidAmt=s=>{const sp=saleSplits(s);return sp.cash+sp.upi+sp.card+sp.bank};
 const L={
-custBal:c=>c.open+S.sales.filter(s=>s.cid===c.id&&s.method==='Udhaar').reduce((a,s)=>a+s.total,0)-S.cpay.filter(p=>p.cid===c.id).reduce((a,p)=>a+p.amt,0),
+custBal:c=>c.open+S.sales.filter(s=>s.cid===c.id).reduce((a,s)=>a+saleUdhaarAmt(s),0)-S.cpay.filter(p=>p.cid===c.id).reduce((a,p)=>a+p.amt,0),
 supBal:s=>s.open+S.purchases.filter(p=>p.sid===s.id).reduce((a,p)=>a+p.total-p.paid,0)-S.spay.filter(p=>p.sid===s.id).reduce((a,p)=>a+p.amt,0),
-bal(){const b={...S.open};S.sales.forEach(s=>{if(s.method!=='Udhaar')b[ACC[s.method]]+=s.total});S.cpay.forEach(p=>b[ACC[p.method]]+=p.amt);
+bal(){const b={...S.open};S.sales.forEach(s=>{const sp=saleSplits(s);b.cash+=sp.cash;b.upi+=sp.upi;b.bank+=sp.card+sp.bank});S.cpay.forEach(p=>b[ACC[p.method]]+=p.amt);
  S.expenses.forEach(e=>b[ACC[e.method]]-=e.amt);S.purchases.forEach(p=>{if(p.paid)b[ACC[p.method]]-=p.paid});S.spay.forEach(p=>b[ACC[p.method]]-=p.amt);return b},
 status(p){return p.stock<=0?['Out of stock','b']:p.stock<=p.min?['Low stock','w']:['In stock','']},
 today(){const sl=S.sales.filter(s=>isT(s.t)),sales=sl.reduce((a,s)=>a+s.total,0),cogs=sl.reduce((a,s)=>a+s.items.reduce((x,i)=>x+i.cost*i.qty,0),0),
@@ -508,7 +527,7 @@ payable:()=>S.suppliers.reduce((a,s)=>a+Math.max(0,L.supBal(s)),0),
 points:()=>S.sales.length*10+S.products.filter(p=>p.stock>0).length*3+S.customers.length*2+S.suppliers.length*2,
 findCust:n=>S.customers.find(c=>c.name.trim().toLowerCase()===n.trim().toLowerCase())};
 // ---- ui state ----
-let tab='home',sub=null,cart=[],pm='Cash',busy=false,openIds={},ask=[];
+let tab='home',sub=null,cart=[],pm='Cash',splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0},busy=false,openIds={},ask=[];
 const IC={home:'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',book:'M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM9 8h6',more:'M5 12h.01M12 12h.01M19 12h.01'};
 const ico=n=>`<svg viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.i);toast.i=setTimeout(()=>t.classList.remove('on'),2400)};
@@ -544,19 +563,71 @@ purchase(){if(!S.suppliers.length||!S.products.length){toast('Add a supplier and
  $('#st').onchange=e=>$('#pa').style.display=e.target.value==='part'?'block':'none'}};
 // ---- billing ----
 const cartTotal=()=>cart.reduce((a,i)=>a+i.qty*i.price,0);
+const splitSum=()=>['cash','upi','card','bank','udhaar'].reduce((a,k)=>a+(+splitVal[k]||0),0);
+function syncSplitInputsFromState(){
+  ['cash','upi','card','bank','udhaar'].forEach(k=>{
+    const el=$('#sp_'+k);
+    if(el&&document.activeElement!==el)el.value=+splitVal[k]||0;
+  });
+  const sumEl=$('#sp_sum');
+  if(sumEl){
+    const sum=splitSum(),tot=cartTotal(),diff=Math.round((tot-sum)*100)/100;
+    sumEl.textContent='Allocated: '+inr(sum)+' / '+inr(tot)+(diff>0?' ('+inr(diff)+' left)':diff<0?' ('+inr(Math.abs(diff))+' over)':' (Matched)');
+    sumEl.className='lbl '+(Math.abs(diff)<1e-9?'g':diff<0?'r':'o');
+  }
+}
 const act={
 tab(d){tab=d.t;sub=d.s||null;render()},f(d){F[d.n](d.id)},
 sub(d){sub=d.s||null;render()},
 add(d){const p=S.products.find(x=>x.id===d.id),i=cart.find(x=>x.pid===p.id);if(p.stock<=0)return toast('Out of stock');if(i){if(i.qty+1>p.stock)return toast('Only '+p.stock+' in stock');i.qty++}else cart.push({pid:p.id,name:p.name,qty:1,price:p.price,cost:p.cost});render()},
 qty(d){const i=cart[d.i],p=S.products.find(x=>x.id===i.pid),q=i.qty+(+d.d);if(q<1)cart.splice(d.i,1);else if(q>p.stock)return toast('Only '+p.stock+' in stock');else i.qty=q;render()},
-pm(d){pm=d.m;render()},
+pm(d){
+  pm=d.m;
+  if(pm==='Split'){
+    const tot=cartTotal();
+    if(splitSum()===0&&tot>0)splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0};
+  }
+  render();
+},
+fillRem(d){
+  const k=d.k,others=['cash','upi','card','bank','udhaar'].filter(x=>x!==k).reduce((a,x)=>a+(+splitVal[x]||0),0);
+  const rem=Math.max(0,Math.round((cartTotal()-others)*100)/100);
+  splitVal[k]=rem;
+  syncSplitInputsFromState();
+},
+clearSplit(){splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0};syncSplitInputsFromState()},
 toggle(d){openIds[d.id]=!openIds[d.id];render()},
 done(){if(busy)return;busy=true;try{
- if(!cart.length)return toast('Add at least one item');const name=v('cn').trim();if(pm==='Udhaar'&&!name)return toast('Enter customer name for Udhaar');
+ if(!cart.length)return toast('Add at least one item');
+ const name=v('cn').trim();
  for(const i of cart){const p=S.products.find(x=>x.id===i.pid);if(!(i.qty>0)||!(i.price>=0))return toast('Check quantity and price');if(i.qty>p.stock)return toast('Not enough stock: '+p.name)}
+ const total=cartTotal();
+ let splits,methodLabel;
+ if(pm==='Split'){
+   const cash=num(v('sp_cash'))||0,upi=num(v('sp_upi'))||0,card=num(v('sp_card'))||0,bank=num(v('sp_bank'))||0,udhaar=num(v('sp_udhaar'))||0;
+   if(cash<0||upi<0||card<0||bank<0||udhaar<0)return toast('Split amounts cannot be negative');
+   splits={cash,upi,card,bank,udhaar};
+   splitVal={...splits};
+   const sum=cash+upi+card+bank+udhaar;
+   if(Math.abs(sum-total)>1e-6)return toast('Split total ('+inr(sum)+') must equal bill total ('+inr(total)+')');
+   const activeModes=[cash>0&&'Cash '+inr(cash),upi>0&&'UPI '+inr(upi),card>0&&'Card '+inr(card),bank>0&&'Bank '+inr(bank),udhaar>0&&'Udhaar '+inr(udhaar)].filter(Boolean);
+   if(!activeModes.length)return toast('Enter at least one payment amount');
+   methodLabel=activeModes.length===1?activeModes[0].split(' ')[0]:'Split ('+activeModes.join(' + ')+')';
+ }else{
+   splits={
+     cash:pm==='Cash'?total:0,
+     upi:pm==='UPI'?total:0,
+     card:pm==='Card'?total:0,
+     bank:pm==='Bank'?total:0,
+     udhaar:pm==='Udhaar'?total:0
+   };
+   methodLabel=pm;
+ }
+ if(splits.udhaar>0&&!name)return toast('Enter customer name for Udhaar');
  let cid=null;if(name){let c=L.findCust(name);if(!c){c={id:uid(),name:name.replace(/\s+/g,' '),phone:'',open:0,t:Date.now()};S.customers.push(c)}cid=c.id}
- const total=cartTotal();cart.forEach(i=>S.products.find(x=>x.id===i.pid).stock-=i.qty);
- S.sales.push({id:uid(),t:Date.now(),items:cart.map(i=>({...i})),total,method:pm,cid});cart=[];pm='Cash';save();toast('Sale of '+inr(total)+' recorded');render()}finally{setTimeout(()=>busy=false,400)}},
+ cart.forEach(i=>S.products.find(x=>x.id===i.pid).stock-=i.qty);
+ S.sales.push({id:uid(),t:Date.now(),items:cart.map(i=>({...i})),total,method:methodLabel,splits,cid});
+ cart=[];pm='Cash';splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0};save();toast('Sale of '+inr(total)+' recorded');render()}finally{setTimeout(()=>busy=false,400)}},
 theme(){S.theme=isDark()?'light':'dark';save();render()},
 delAllStock(){
   if(!Array.isArray(S.products)||!S.products.length)return toast('No stock items to delete');
@@ -566,7 +637,7 @@ delAllStock(){
     toast('All stock deleted');
   });
 },
-reset(){modal('Reset demo data…','<p>This erases ALL records on this device and restores the demo data. This cannot be undone.</p>','Reset everything',()=>{S=seed();cart=[];ask=[];toast('Demo data restored')})},
+reset(){modal('Reset demo data…','<p>This erases ALL records on this device and restores the demo data. This cannot be undone.</p>','Reset everything',()=>{S=seed();cart=[];splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0};ask=[];toast('Demo data restored')})},
 saveSet(){S.shop.name=v('sn').trim()||'My Shop';S.shop.phone=v('sp').trim();S.theme=v('th');save();render();toast('Settings saved')},
 lang(){
   const langs = Object.entries(LANGUAGES).map(
@@ -604,7 +675,13 @@ ask(d){const T=L.today(),o=L.owed();const A={
  ask.push([d.q,A[d.k]]);render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){const f=act[b.dataset.a];f&&f(b.dataset)}});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.c==='price'){const p=num(t.value);if(!(p>=0)){toast('Enter a valid price');render();return}cart[t.dataset.i].price=p;render()}});
-document.addEventListener('input',e=>{if(e.target.id==='srch')res(e.target.value)});
+document.addEventListener('input',e=>{
+  if(e.target.id==='srch')res(e.target.value);
+  if(e.target.dataset.split){
+    splitVal[e.target.dataset.split]=num(e.target.value)||0;
+    syncSplitInputsFromState();
+  }
+});
 // ---- views ----
 const bg=(t,c='')=>`<span class="badge ${c}">${t}</span>`;
 const card=(l,val,c='')=>`<div class="card"><div class="lbl">${l}</div><div class="mid ${c}">${val}</div></div>`;
@@ -681,7 +758,9 @@ function home(){
 }
 
 function bill(){
-  const pmb=['Cash','UPI','Card','Bank','Udhaar'];
+  const pmb=['Cash','UPI','Card','Bank','Udhaar','Split'];
+  const tot=cartTotal(),sum=splitSum(),diff=Math.round((tot-sum)*100)/100;
+  const splitRows=[['cash','Cash'],['upi','UPI'],['card','Card'],['bank','Bank'],['udhaar','Udhaar']];
 
   return `
     <div class="card">
@@ -727,7 +806,7 @@ function bill(){
 
       <div class="row">
         <b>Total</b>
-        <span class="big">${inr(cartTotal())}</span>
+        <span class="big">${inr(tot)}</span>
       </div>
 
       ${fld('cn','Customer name (optional)','text','','autocomplete="off"')}
@@ -745,6 +824,27 @@ function bill(){
         `).join('')}
       </div>
 
+      ${pm==='Split' ? `
+        <div class="split-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+            <b>Split payment amounts</b>
+            <span id="sp_sum" class="lbl ${Math.abs(diff)<1e-9?'g':diff<0?'r':'o'}">Allocated: ${inr(sum)} / ${inr(tot)}${diff>0?' ('+inr(diff)+' left)':diff<0?' ('+inr(Math.abs(diff))+' over)':' (Matched)'}</span>
+          </div>
+          <div class="split-grid">
+            ${splitRows.map(([k,lbl])=>`
+              <div>
+                <label for="sp_${k}">${lbl} (₹)</label>
+                <input id="sp_${k}" data-split="${k}" type="number" min="0" step="any" inputmode="decimal" value="${+splitVal[k]||0}">
+                <button class="btn sec sm" type="button" data-a="fillRem" data-k="${k}" style="margin-top:4px;width:100%">Fill remaining</button>
+              </div>
+            `).join('')}
+          </div>
+          <div style="margin-top:8px;text-align:right">
+            <button class="btn sec sm" type="button" data-a="clearSplit">Clear split</button>
+          </div>
+        </div>
+      ` : ''}
+
       <button class="btn full" data-a="done" type="button">
         Complete sale
       </button>
@@ -754,20 +854,20 @@ function bill(){
 function stock(){return `<div class="grid" style="margin-bottom:10px"><button class="btn" data-a="f" data-n="product">Add product</button>${card('Inventory value',inr(L.invVal()))}</div><div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn red sm" type="button" data-a="delAllStock">Delete all stock</button></div><div class="card">${S.products.length?S.products.map(p=>{const [s,c]=L.status(p);return `<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">Sell ${inr(p.price)} · Cost ${inr(p.cost)} · ${p.stock} units</div></div><div style="text-align:right">${bg(s,c)}<br><button class="btn sec sm" style="margin-top:4px" data-a="f" data-n="restock" data-id="${p.id}">+ Stock</button></div></div>`}).join(''):'<div class="empty">No products yet. Add your first product.</div>'}</div>`}
 function khata(){const tot=S.customers.reduce((a,c)=>a+Math.max(0,L.custBal(c)),0);
  return `<div class="grid" style="margin-bottom:12px"><button class="btn" data-a="f" data-n="customer">Add customer</button>${card('Total Udhaar',inr(tot),'o')}</div><div class="card">${S.customers.length?S.customers.map(c=>{const b=L.custBal(c),op=openIds[c.id];
- const led=[...S.sales.filter(s=>s.cid===c.id&&s.method==='Udhaar').map(s=>[s.t,'Udhaar sale',s.total]),...S.cpay.filter(p=>p.cid===c.id).map(p=>[p.t,'Paid via '+p.method,-p.amt])].sort((a,b)=>b[0]-a[0]);
+ const led=[...S.sales.filter(s=>s.cid===c.id&&saleUdhaarAmt(s)>0).map(s=>[s.t,s.splits?'Udhaar ('+s.method+')':'Udhaar sale',saleUdhaarAmt(s)]),...S.cpay.filter(p=>p.cid===c.id).map(p=>[p.t,'Paid via '+p.method,-p.amt])].sort((a,b)=>b[0]-a[0]);
  return `<div class="row" style="flex-wrap:wrap"><div data-a="toggle" data-id="${c.id}" style="cursor:pointer;flex:1"><b>${esc(c.name)}</b><div class="lbl">${esc(c.phone||'No phone')} · ${op?'Hide':'Show'} ledger</div></div><div style="text-align:right"><b class="${b>0?'r':'g'}">${inr(b)}</b><br>${b>0?`<button class="btn sm" data-a="f" data-n="collect" data-id="${c.id}">Collect</button>`:bg('Settled')}</div>
- ${op?`<div style="width:100%;font-size:13px">${c.open?`<div class="row"><span>Opening balance</span><span>${inr(c.open)}</span></div>`:''}${led.map(l=>`<div class="row"><span>${fmtD(l[0])} · ${l[1]}</span><span class="${l[2]<0?'g':'r'}">${l[2]<0?'−':'+'}${inr(Math.abs(l[2]))}</span></div>`).join('')||(c.open?'':'<div class="empty">No activity yet.</div>')}</div>`:''}</div>`}).join(''):'<div class="empty">No customers yet.</div>'}</div>`}
+ ${op?`<div style="width:100%;font-size:13px">${c.open?`<div class="row"><span>Opening balance</span><span>${inr(c.open)}</span></div>`:''}${led.map(l=>`<div class="row"><span>${fmtD(l[0])} · ${esc(l[1])}</span><span class="${l[2]<0?'g':'r'}">${l[2]<0?'−':'+'}${inr(Math.abs(l[2]))}</span></div>`).join('')||(c.open?'':'<div class="empty">No activity yet.</div>')}</div>`:''}</div>`}).join(''):'<div class="empty">No customers yet.</div>'}</div>`}
 function more(){const items=[['money','Expenses & cash book'],['sup','Suppliers & purchases'],['reports','Reports'],['ask','Ask Shoten'],['rank','Community & rank'],['set','Settings']];
  if(!sub)return `<div class="card">${items.map(i=>`<div class="row" data-a="sub" data-s="${i[0]}" style="cursor:pointer;min-height:48px"><b>${i[1]}</b><span>›</span></div>`).join('')}</div>`;
  const back=`<button class="btn sec sm" data-a="sub" data-s="" style="margin-bottom:12px">‹ More</button>`;return back+({money,sup,reports,ask:askV,rank,set}[sub])()}
-function money(){const b=L.bal(),inn=S.sales.filter(s=>isT(s.t)&&s.method!=='Udhaar').reduce((a,s)=>a+s.total,0)+S.cpay.filter(p=>isT(p.t)).reduce((a,p)=>a+p.amt,0),
+function money(){const b=L.bal(),inn=S.sales.filter(s=>isT(s.t)).reduce((a,s)=>a+salePaidAmt(s),0)+S.cpay.filter(p=>isT(p.t)).reduce((a,p)=>a+p.amt,0),
  out=S.expenses.filter(e=>isT(e.t)).reduce((a,e)=>a+e.amt,0)+S.purchases.filter(p=>isT(p.t)).reduce((a,p)=>a+p.paid,0)+S.spay.filter(p=>isT(p.t)).reduce((a,p)=>a+p.amt,0),T=L.today();
  return `<div class="grid">${card('Money in today',inr(inn),'g')}${card('Money out today',inr(out),'r')}${card('Cash',inr(b.cash))}${card('UPI',inr(b.upi))}${card('Bank',inr(b.bank))}${card('Closing total',inr(b.cash+b.upi+b.bank))}</div>
  <div class="card" style="margin-top:12px"><h3>Profit & loss today (estimate)</h3><div class="row"><span>Revenue</span><b>${inr(T.sales)}</b></div><div class="row"><span>Cost of goods sold</span><b>${inr(T.cogs)}</b></div><div class="row"><span>Expenses</span><b>${inr(T.exp)}</b></div><div class="row"><b>Estimated net profit</b><b class="${T.net<0?'r':'g'}">${inr(T.net)}</b></div></div>
  <button class="btn full" data-a="f" data-n="expense">Add expense</button><div class="card" style="margin-top:12px"><h3>Expenses</h3>${S.expenses.length?[...S.expenses].sort((a,b)=>b.t-a.t).map(e=>`<div class="row"><div><b>${esc(e.cat)}</b><div class="lbl">${fmtD(e.t)} · ${e.method}</div></div><b>${inr(e.amt)}</b></div>`).join(''):'<div class="empty">No expenses recorded.</div>'}</div>`}
 function sup(){return `<div class="grid" style="margin-bottom:12px"><button class="btn" data-a="f" data-n="purchase">Record purchase</button><button class="btn sec" data-a="f" data-n="supplier">Add supplier</button></div><div class="card">${S.suppliers.length?S.suppliers.map(s=>{const b=L.supBal(s),op=openIds[s.id],h=[...S.purchases.filter(p=>p.sid===s.id).map(p=>[p.t,'Bought '+p.qty+' × '+(S.products.find(x=>x.id===p.pid)||{name:'item'}).name+(p.paid?' (paid '+inr(p.paid)+')':''),p.total]),...S.spay.filter(p=>p.sid===s.id).map(p=>[p.t,'Paid via '+p.method,-p.amt])].sort((a,b)=>b[0]-a[0]);
  return `<div class="row" style="flex-wrap:wrap"><div data-a="toggle" data-id="${s.id}" style="cursor:pointer;flex:1"><b>${esc(s.name)}</b><div class="lbl">${op?'Hide':'Show'} history</div></div><div style="text-align:right"><b class="${b>0?'r':'g'}">${inr(b)}</b><br>${b>0?`<button class="btn sm" data-a="f" data-n="paySup" data-id="${s.id}">Pay</button>`:bg('Settled')}</div>${op?`<div style="width:100%;font-size:13px">${h.map(l=>`<div class="row"><span>${fmtD(l[0])} · ${esc(l[1])}</span><span>${l[2]<0?'−':''}${inr(Math.abs(l[2]))}</span></div>`).join('')||'<div class="empty">No history.</div>'}</div>`:''}</div>`}).join(''):'<div class="empty">No suppliers yet.</div>'}</div>`}
-function reports(){const T=L.today(),pmx={};T.sl.forEach(s=>pmx[s.method]=(pmx[s.method]||0)+s.total);
+function reports(){const T=L.today(),pmx={};T.sl.forEach(s=>{const sp=saleSplits(s);[['Cash',sp.cash],['UPI',sp.upi],['Card',sp.card],['Bank',sp.bank],['Udhaar',sp.udhaar]].forEach(([k,v])=>{if(v>0)pmx[k]=(pmx[k]||0)+v})});
  return `<div class="grid">${card('Sales today',inr(T.sales))}${card('Transactions',T.sl.length)}${card('Inventory value',inr(L.invVal()))}${card('Customers with Udhaar',L.owed().length)}</div>
  <div class="card" style="margin-top:12px"><h3>Top products today</h3>${T.top.length?T.top.map(t=>`<div class="row"><span>${esc(t[0])}</span><b>${t[1]} sold</b></div>`).join(''):'<div class="empty">No sales yet today.</div>'}</div>
  <div class="card"><h3>Payment methods today</h3>${Object.keys(pmx).length?Object.entries(pmx).map(x=>`<div class="row"><span>${x[0]}</span><b>${inr(x[1])}</b></div>`).join(''):'<div class="empty">No sales yet today.</div>'}</div>
