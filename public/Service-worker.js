@@ -1,4 +1,4 @@
-const CACHE_NAME = "shoten-v1";
+const CACHE_NAME = "shoten-v2";
 
 const APP_FILES = [
   "./shoten.html",
@@ -49,6 +49,13 @@ self.addEventListener("fetch", event => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() =>
+        caches.match(event.request).then(cached => {
+          if (cached) return cached;
+          if (event.request.mode === "navigate") {
+            return caches.match("./shoten.html") || caches.match("./shoten-login.html");
+          }
+        })
+      )
   );
 });
