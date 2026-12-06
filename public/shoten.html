@@ -557,7 +557,16 @@ done(){if(busy)return;busy=true;try{
  let cid=null;if(name){let c=L.findCust(name);if(!c){c={id:uid(),name:name.replace(/\s+/g,' '),phone:'',open:0,t:Date.now()};S.customers.push(c)}cid=c.id}
  const total=cartTotal();cart.forEach(i=>S.products.find(x=>x.id===i.pid).stock-=i.qty);
  S.sales.push({id:uid(),t:Date.now(),items:cart.map(i=>({...i})),total,method:pm,cid});cart=[];pm='Cash';save();toast('Sale of '+inr(total)+' recorded');render()}finally{setTimeout(()=>busy=false,400)}},
-theme(){S.theme=isDark()?'light':'dark';save();render()},reset(){modal('Reset demo data…','<p>This erases ALL records on this device and restores the demo data. This cannot be undone.</p>','Reset everything',()=>{S=seed();cart=[];ask=[];toast('Demo data restored')})},
+theme(){S.theme=isDark()?'light':'dark';save();render()},
+delAllStock(){
+  if(!Array.isArray(S.products)||!S.products.length)return toast('No stock items to delete');
+  modal('Delete all stock','<p>This will permanently delete <b>all '+S.products.length+'</b> stock item(s) from your inventory. This cannot be undone.</p>','Delete all stock',()=>{
+    S.products=[];
+    cart=cart.filter(i=>S.products.some(p=>p.id===i.pid));
+    toast('All stock deleted');
+  });
+},
+reset(){modal('Reset demo data…','<p>This erases ALL records on this device and restores the demo data. This cannot be undone.</p>','Reset everything',()=>{S=seed();cart=[];ask=[];toast('Demo data restored')})},
 saveSet(){S.shop.name=v('sn').trim()||'My Shop';S.shop.phone=v('sp').trim();S.theme=v('th');save();render();toast('Settings saved')},
 lang(){
   const langs = Object.entries(LANGUAGES).map(
@@ -742,7 +751,7 @@ function bill(){
     </div>
   `;
 }
-function stock(){return `<div class="grid" style="margin-bottom:12px"><button class="btn" data-a="f" data-n="product">Add product</button>${card('Inventory value',inr(L.invVal()))}</div><div class="card">${S.products.length?S.products.map(p=>{const [s,c]=L.status(p);return `<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">Sell ${inr(p.price)} · Cost ${inr(p.cost)} · ${p.stock} units</div></div><div style="text-align:right">${bg(s,c)}<br><button class="btn sec sm" style="margin-top:4px" data-a="f" data-n="restock" data-id="${p.id}">+ Stock</button></div></div>`}).join(''):'<div class="empty">No products yet. Add your first product.</div>'}</div>`}
+function stock(){return `<div class="grid" style="margin-bottom:10px"><button class="btn" data-a="f" data-n="product">Add product</button>${card('Inventory value',inr(L.invVal()))}</div><div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn red sm" type="button" data-a="delAllStock">Delete all stock</button></div><div class="card">${S.products.length?S.products.map(p=>{const [s,c]=L.status(p);return `<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">Sell ${inr(p.price)} · Cost ${inr(p.cost)} · ${p.stock} units</div></div><div style="text-align:right">${bg(s,c)}<br><button class="btn sec sm" style="margin-top:4px" data-a="f" data-n="restock" data-id="${p.id}">+ Stock</button></div></div>`}).join(''):'<div class="empty">No products yet. Add your first product.</div>'}</div>`}
 function khata(){const tot=S.customers.reduce((a,c)=>a+Math.max(0,L.custBal(c)),0);
  return `<div class="grid" style="margin-bottom:12px"><button class="btn" data-a="f" data-n="customer">Add customer</button>${card('Total Udhaar',inr(tot),'o')}</div><div class="card">${S.customers.length?S.customers.map(c=>{const b=L.custBal(c),op=openIds[c.id];
  const led=[...S.sales.filter(s=>s.cid===c.id&&s.method==='Udhaar').map(s=>[s.t,'Udhaar sale',s.total]),...S.cpay.filter(p=>p.cid===c.id).map(p=>[p.t,'Paid via '+p.method,-p.amt])].sort((a,b)=>b[0]-a[0]);
@@ -984,4 +993,3 @@ document.getElementById('installBtn').addEventListener('click', async () => {
 
 </body>
 </html>
-
