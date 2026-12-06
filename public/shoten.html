@@ -46,6 +46,7 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .split-box{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 12px}
 .split-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .split-grid label{margin-top:4px}
+.stk-acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
 .empty{text-align:center;color:var(--mut);padding:24px 8px}
 #modal{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:20}#modal.on{display:flex}
 #modal>div{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px;max-height:90vh;overflow:auto}
@@ -113,7 +114,7 @@ const TRANSLATIONS = {
   ],
   "Saved on this device — waiting to sync": [
     "Saved on this device — waiting to sync", "इस डिवाइस पर सहेजा गया — सिंक की प्रतीक्षा है",
-    "اس ڈیوائس پر محفوظ — ہم آہنگی کا انتظار ہے", "এই ডিভাইসে সংরক্ষিত — সিঙ্কের অপেক্ষায়",
+    "اس ڈیوائس پر محفوظ — ہم آنگی کا انتظار ہے", "এই ডিভাইসে সংরক্ষিত — সিঙ্কের অপেক্ষায়",
     "పరికరంలో సేవ్ చేయబడింది — సమకాలీకరణ కోసం వేచి ఉంది", "डिव्हाइसवर सेव्ह केले — सिंकची प्रतीक्षा आहे",
     "சாதனத்தில் சேமிக்கப்பட்டது — ஒத்திசைக்க காத்திருக்கிறது", "ડિવાઇસ પર સાચવેલ છે — સિંક થવાની રાહ જુએ છે"
   ],
@@ -542,6 +543,13 @@ const F={
 product(){modal('Add product',fld('n','Product name')+fld('c','Purchase price (₹)','number','','min=0 step=any inputmode=decimal')+fld('p','Selling price (₹)','number','','min=0 step=any inputmode=decimal')+fld('s','Opening stock','number','0','min=0')+fld('m','Low-stock alert at','number','5','min=0'),'Save',()=>{
  const n=v('n').trim(),c=num(v('c')),p=num(v('p')),s=num(v('s')),m=num(v('m'));if(!n)return'Enter a product name.';if(S.products.some(x=>x.name.toLowerCase()===n.toLowerCase()))return'This product already exists.';
  if(!(c>=0)||!(p>0))return'Enter valid prices.';if(!(s>=0)||!(m>=0))return'Stock values cannot be negative.';S.products.push({id:uid(),name:n,cost:c,price:p,stock:s,min:m});toast('Product added')})},
+editProduct(id){const prod=S.products.find(x=>x.id===id);if(!prod)return;
+ modal('Update stock · '+prod.name,fld('n','Product name','text',prod.name)+fld('c','Purchase price (₹)','number',prod.cost,'min=0 step=any inputmode=decimal')+fld('p','Selling price (₹)','number',prod.price,'min=0 step=any inputmode=decimal')+fld('s','Current stock','number',prod.stock,'min=0 step=any inputmode=decimal')+fld('m','Low-stock alert at','number',prod.min,'min=0 step=any inputmode=decimal'),'Update',()=>{
+ const n=v('n').trim(),c=num(v('c')),p=num(v('p')),s=num(v('s')),m=num(v('m'));if(!n)return'Enter a product name.';if(S.products.some(x=>x.id!==id&&x.name.toLowerCase()===n.toLowerCase()))return'Another product with this name already exists.';
+ if(!(c>=0)||!(p>0))return'Enter valid prices.';if(!(s>=0)||!(m>=0))return'Stock values cannot be negative.';
+ prod.name=n;prod.cost=c;prod.price=p;prod.stock=s;prod.min=m;
+ cart.forEach(item=>{if(item.pid===id){item.name=n;item.price=p;item.cost=c}});
+ toast('Product updated')})},
 restock(id){const p=S.products.find(x=>x.id===id);modal('Add stock · '+p.name,fld('q','Quantity to add','number','','min=1 inputmode=numeric'),'Add',()=>{const q=num(v('q'));if(!(q>0))return'Enter a quantity above zero.';p.stock+=q;toast('Stock updated')})},
 customer(){modal('Add customer',fld('n','Name')+fld('ph','Phone (optional)','tel')+fld('o','Opening balance owed (₹)','number','0','min=0 step=any'),'Save',()=>{
  const n=v('n').trim(),o=num(v('o'))||0;if(!n)return'Enter a name.';if(o<0)return'Balance cannot be negative.';if(L.findCust(n))return'A customer with this name already exists.';S.customers.push({id:uid(),name:n,phone:v('ph').trim(),open:o,t:Date.now()});toast('Customer added')})},
@@ -851,7 +859,7 @@ function bill(){
     </div>
   `;
 }
-function stock(){return `<div class="grid" style="margin-bottom:10px"><button class="btn" data-a="f" data-n="product">Add product</button>${card('Inventory value',inr(L.invVal()))}</div><div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn red sm" type="button" data-a="delAllStock">Delete all stock</button></div><div class="card">${S.products.length?S.products.map(p=>{const [s,c]=L.status(p);return `<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">Sell ${inr(p.price)} · Cost ${inr(p.cost)} · ${p.stock} units</div></div><div style="text-align:right">${bg(s,c)}<br><button class="btn sec sm" style="margin-top:4px" data-a="f" data-n="restock" data-id="${p.id}">+ Stock</button></div></div>`}).join(''):'<div class="empty">No products yet. Add your first product.</div>'}</div>`}
+function stock(){return `<div class="grid" style="margin-bottom:10px"><button class="btn" data-a="f" data-n="product">Add product</button>${card('Inventory value',inr(L.invVal()))}</div><div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn red sm" type="button" data-a="delAllStock">Delete all stock</button></div><div class="card">${S.products.length?S.products.map(p=>{const [s,c]=L.status(p);return `<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">Sell ${inr(p.price)} · Cost ${inr(p.cost)} · ${p.stock} units</div></div><div style="text-align:right">${bg(s,c)}<div class="stk-acts"><button class="btn sec sm" data-a="f" data-n="editProduct" data-id="${p.id}">Edit</button><button class="btn sec sm" data-a="f" data-n="restock" data-id="${p.id}">+ Stock</button></div></div></div>`}).join(''):'<div class="empty">No products yet. Add your first product.</div>'}</div>`}
 function khata(){const tot=S.customers.reduce((a,c)=>a+Math.max(0,L.custBal(c)),0);
  return `<div class="grid" style="margin-bottom:12px"><button class="btn" data-a="f" data-n="customer">Add customer</button>${card('Total Udhaar',inr(tot),'o')}</div><div class="card">${S.customers.length?S.customers.map(c=>{const b=L.custBal(c),op=openIds[c.id];
  const led=[...S.sales.filter(s=>s.cid===c.id&&saleUdhaarAmt(s)>0).map(s=>[s.t,s.splits?'Udhaar ('+s.method+')':'Udhaar sale',saleUdhaarAmt(s)]),...S.cpay.filter(p=>p.cid===c.id).map(p=>[p.t,'Paid via '+p.method,-p.amt])].sort((a,b)=>b[0]-a[0]);
