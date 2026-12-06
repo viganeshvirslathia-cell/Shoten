@@ -114,7 +114,7 @@ const TRANSLATIONS = {
   ],
   "Saved on this device — waiting to sync": [
     "Saved on this device — waiting to sync", "इस डिवाइस पर सहेजा गया — सिंक की प्रतीक्षा है",
-    "اس ڈیوائس پر محفوظ — ہم آنگی کا انتظار ہے", "এই ডিভাইসে সংরক্ষিত — সিঙ্কের অপেক্ষায়",
+    "اس ڈیوائس پر محفوظ — ہم آہنگی کا انتظار ہے", "এই ডিভাইসে সংরক্ষিত — সিঙ্কের অপেক্ষায়",
     "పరికరంలో సేవ్ చేయబడింది — సమకాలీకరణ కోసం వేచి ఉంది", "डिव्हाइसवर सेव्ह केले — सिंकची प्रतीक्षा आहे",
     "சாதனத்தில் சேமிக்கப்பட்டது — ஒத்திசைக்க காத்திருக்கிறது", "ડિવાઇસ પર સાચવેલ છે — સિંક થવાની રાહ જુએ છે"
   ],
@@ -272,11 +272,6 @@ const TRANSLATIONS = {
     "ব্যাকআপ এক্সপোর্ট করুন (JSON)", "బ్యాకప్ ఎగుమతి చేయండి (JSON)", "बॅकअप एक्सपोर्ट करा (JSON)",
     "காப்புப்பிரதியை ஏற்றுமதி செய் (JSON)", "બેકઅપ નિકાસ કરો (JSON)"
   ],
-  "Reset demo data…": [
-    "Reset demo data…", "डेमो डेटा रीसेट करें…", "ڈیمو ڈیٹا ری سیٹ کریں…",
-    "ডেমো ডেটা রিসেট করুন…", "డెమో డేటాను రీసెట్ చేయండి…", "डेमो डेटा रीसेट करा…",
-    "டெமோ தரவை மீட்டமை…", "ડેમો ડેટા રીસેટ કરો…"
-  ],
   "Log out": [
     "Log out", "लॉग आउट", "لاگ آؤٹ",
     "লগ আউট", "లాగ్ అవుట్", "लॉग आउट",
@@ -430,10 +425,8 @@ const inr=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
 const DAY=864e5,day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()},isT=t=>day0(t)===day0(Date.now());
 const fmtD=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
 const ACC={Cash:'cash',UPI:'upi',Card:'bank',Bank:'bank'};
-function seed(){return{shop:{name:'My Kirana Store',phone:''},theme:'auto',language:'en',open:{cash:5000,upi:0,bank:10000},
-products:[{id:'p1',name:'Basmati Rice 1kg',cost:70,price:90,stock:40,min:10},{id:'p2',name:'Toor Dal 1kg',cost:120,price:145,stock:6,min:10},{id:'p3',name:'Amul Milk 500ml',cost:25,price:28,stock:0,min:12},{id:'p4',name:'Parle-G Biscuit',cost:8,price:10,stock:80,min:20}],
-customers:[{id:'c1',name:'Ramesh Sharma',phone:'',open:300}],suppliers:[{id:'s1',name:'Gupta Wholesale',phone:'',open:0}],
-sales:[],purchases:[],expenses:[],cpay:[],spay:[]}}
+function seed(){return{shop:{name:'My Shop',phone:''},theme:'auto',language:'en',open:{cash:0,upi:0,bank:0},
+products:[],customers:[],suppliers:[],sales:[],purchases:[],expenses:[],cpay:[],spay:[]}}
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){S=seed()}
 const save = () => {
   try {
@@ -645,7 +638,6 @@ delAllStock(){
     toast('All stock deleted');
   });
 },
-reset(){modal('Reset demo data…','<p>This erases ALL records on this device and restores the demo data. This cannot be undone.</p>','Reset everything',()=>{S=seed();cart=[];splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0};ask=[];toast('Demo data restored')})},
 saveSet(){S.shop.name=v('sn').trim()||'My Shop';S.shop.phone=v('sp').trim();S.theme=v('th');save();render();toast('Settings saved')},
 lang(){
   const langs = Object.entries(LANGUAGES).map(
@@ -885,9 +877,9 @@ function askV(){const Q=[['sold','How much did I sell today?'],['restock','What 
 function rank(){const p=L.points(),lv=p>=250?'Gold':p>=100?'Silver':'Bronze',nx=p>=250?null:p>=100?250:100;
  return `<div class="card hero"><div class="lbl">Local achievement level (this device only)</div><div class="big">${lv}</div><div>${p} points</div></div><div class="card">${nx?`<div class="lbl">${nx-p} points to ${nx===100?'Silver':'Gold'}</div><div class="bar"><i style="width:${Math.min(100,p/nx*100)}%"></i></div>`:'<b>Top level reached.</b>'}
  <div class="row"><span>Recorded sales × 10</span><b>${S.sales.length*10}</b></div><div class="row"><span>Products in stock × 3</span><b>${S.products.filter(x=>x.stock>0).length*3}</b></div><div class="row"><span>Customers × 2</span><b>${S.customers.length*2}</b></div><div class="row"><span>Suppliers × 2</span><b>${S.suppliers.length*2}</b></div></div>
- <p class="lbl">Prototype: no shared leaderboard yet. Higher tiers and community features need a shared backend and are not built.</p>`}
+ <p class="lbl">Higher tiers and community features require a shared backend.</p>`}
 function set(){const langLabel=LANGUAGES[getCurrentLang()]||S.language||'English';return `<div class="card">${fld('sn','Shop name','text',S.shop.name)}${fld('sp','Shop phone','tel',S.shop.phone)}${sel('th','Theme',[['auto','Match system'],['light','Light'],['dark','Dark']],S.theme)}<div style="height:12px"></div><button class="btn full" data-a="saveSet">Save settings</button></div>
- <div class="card"><button class="btn sec full" data-a="export">Export backup (JSON)</button><div style="height:10px"></div><button class="btn red full" data-a="reset">Reset demo data…</button>
+ <div class="card"><button class="btn sec full" data-a="export">Export backup (JSON)</button>
  <div style="height:10px"></div>
 <button class="btn sec full" type="button" data-a="lang">Language: ${esc(langLabel)}</button>
 <div style="height:10px"></div>
@@ -896,7 +888,7 @@ function set(){const langLabel=LANGUAGES[getCurrentLang()]||S.language||'English
   onclick="window.shotenLogout()">
   Log out
 </button>
- </div><p class="lbl">Prototype: data lives in this browser only. Firebase sign-in and cloud sync are not connected.</p>`}
+ </div>`}
 const isDark=()=>S.theme==='dark'||(S.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
 const SUN='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',MOON='<svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/></svg>';
 function render(){const el=document.documentElement;S.theme==='auto'?el.removeAttribute('data-theme'):el.setAttribute('data-theme',S.theme);
@@ -1101,3 +1093,4 @@ document.getElementById('installBtn').addEventListener('click', async () => {
 
 </body>
 </html>
+
