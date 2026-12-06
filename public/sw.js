@@ -1,7 +1,8 @@
-const CACHE_NAME = 'shoten-app-v2';
+const CACHE_NAME = 'shoten-app-v3';
 const URLS_TO_CACHE = [
   '/',
   '/index.html',
+  '/shoten.html',
   '/manifest.json',
   '/shoten-logo-192x192.png',
   '/shoten-logo-512x512.png'
@@ -46,10 +47,9 @@ self.addEventListener('fetch', (event) => {
         return caches.match(event.request).then((cachedResponse) => {
           if (cachedResponse) return cachedResponse;
           if (event.request.mode === 'navigate') {
-            return caches.match('/index.html');
+            return caches.match('/shoten.html').then((r) => r || caches.match('/index.html'));
           }
         });
       })
   );
 });
-
