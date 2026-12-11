@@ -4,7 +4,7 @@
 <title>Shoten</title>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#6c3ce8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{--bg:#F7E7CF;--card:#fff;--ink:#1A1A1E;--mut:#6b6458;--line:#e6d5b8;--or:#DD5F2C;--teal:#2C7A67;--rust:#B23A26;--hd:#1A1A1E;--hdt:#F7E7CF}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141417;--card:#222227;--ink:#f3e9d8;--mut:#a79d8c;--line:#35353b;--hd:#0c0c0e;--hdt:#F7E7CF}}
@@ -1023,21 +1023,8 @@ if (localStorage.getItem("shoten_offline_access") === "yes") {
 }
 </script>
 
-<!-- Firebase login protection -->
+<!-- Firebase login protection (Offline-Safe) -->
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-import {
-  getFirestore,
-  doc,
-  getDoc,
-  setDoc
-} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import {
-  getAuth,
-  onAuthStateChanged,
-  signOut
-} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-
 const firebaseConfig = {
   apiKey: "AIzaSyD_XAHQG-Pp4cNsMf1Edj00DwOMDOW_Nps",
   authDomain: "shoten-72c98.firebaseapp.com",
@@ -1048,115 +1035,136 @@ const firebaseConfig = {
   measurementId: "G-HBNSDYZY04"
 };
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-window.shotenLogout = async function() {
-  localStorage.removeItem("shoten_offline_access");
-  try {
-    await signOut(auth);
-  } catch (error) {
-    console.error(error);
-    alert("Logout failed. Please try again.");
-  }
-};
-const db = getFirestore(app);
-const cloudRef = (user) =>
-  doc(db, "shops", user.uid, "appData", "dashboard");
-const shopProfileRef = (user) => doc(db, "shops", user.uid);
+async function initCloud() {
+  const status = document.getElementById("syncStatus");
 
-onAuthStateChanged(auth, async (user) => {
-  if (!user) {
-    window.location.replace("./shoten-login.html");
+  if (!navigator.onLine) {
+    if (localStorage.getItem("shoten_offline_access") === "yes") {
+      document.body.style.visibility = "visible";
+      if (status) {
+        status.textContent = t("Offline — saved on this device");
+        status.style.color = "#DD5F2C";
+      }
+    } else {
+      window.location.replace("./shoten-login.html");
+    }
     return;
   }
 
-  localStorage.setItem("shoten_offline_access", "yes");
-
-  window.shotenSaveProfileLanguage = async (lang) => {
-    try {
-      await setDoc(shopProfileRef(user), { language: lang }, { merge: true });
-    } catch (e) {}
-  };
-
   try {
-    const profileSnap = await getDoc(shopProfileRef(user));
-    if (profileSnap.exists() && profileSnap.data().language) {
-      const current = window.shotenGetData();
-      const localTime = Number(localStorage.getItem("shoten_local_updated_at") || 0);
-      if (!localTime && current.language !== profileSnap.data().language) {
-        current.language = profileSnap.data().language;
-        window.shotenApplyCloudData(current);
-        localStorage.setItem(KEY, JSON.stringify(current));
-      }
-    }
+    const [
+      { initializeApp },
+      { getFirestore, doc, getDoc, setDoc },
+      { getAuth, onAuthStateChanged, signOut }
+    ] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js"),
+      import("https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js")
+    ]);
 
-    // Enable cloud saving for this user's shop
-    window.shotenCloudSave = async (data) => {
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    window.shotenLogout = async function() {
+      localStorage.removeItem("shoten_offline_access");
       try {
-        await setDoc(cloudRef(user), {
-          data: data,
-          updatedAt: Date.now()
-        });
+        await signOut(auth);
       } catch (error) {
-        console.error("Cloud save failed:", error);
-        throw error;
+        console.error(error);
+        alert("Logout failed. Please try again.");
       }
     };
 
-    // Check whether dashboard data already exists
-    const snapshot = await getDoc(cloudRef(user));
+    const cloudRef = (user) => doc(db, "shops", user.uid, "appData", "dashboard");
+    const shopProfileRef = (user) => doc(db, "shops", user.uid);
 
-    if (snapshot.exists()) {
-      const cloudDoc = snapshot.data();
-      const cloudData = cloudDoc.data;
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        if (navigator.onLine) {
+          localStorage.removeItem("shoten_offline_access");
+          window.location.replace("./shoten-login.html");
+        }
+        return;
+      }
 
-      const localTime = Number(
-        localStorage.getItem("shoten_local_updated_at") || 0
-      );
+      localStorage.setItem("shoten_offline_access", "yes");
+      document.body.style.visibility = "visible";
 
-      const cloudTime = Number(cloudDoc.updatedAt || 0);
+      window.shotenSaveProfileLanguage = async (lang) => {
+        try {
+          await setDoc(shopProfileRef(user), { language: lang }, { merge: true });
+        } catch (e) {}
+      };
 
-      if (cloudData && typeof cloudData === "object") {
-        if (localTime > cloudTime) {
-          // Local data is newer: upload it
-          await window.shotenCloudSave(
-            window.shotenGetData()
-          );
+      try {
+        const profileSnap = await getDoc(shopProfileRef(user));
+        if (profileSnap.exists() && profileSnap.data().language) {
+          const current = window.shotenGetData();
+          const localTime = Number(localStorage.getItem("shoten_local_updated_at") || 0);
+          if (!localTime && current.language !== profileSnap.data().language) {
+            current.language = profileSnap.data().language;
+            window.shotenApplyCloudData(current);
+            localStorage.setItem(KEY, JSON.stringify(current));
+          }
+        }
+
+        window.shotenCloudSave = async (data) => {
+          await setDoc(cloudRef(user), {
+            data: data,
+            updatedAt: Date.now()
+          });
+        };
+
+        const snapshot = await getDoc(cloudRef(user));
+        if (snapshot.exists()) {
+          const cloudDoc = snapshot.data();
+          const cloudData = cloudDoc.data;
+          const localTime = Number(localStorage.getItem("shoten_local_updated_at") || 0);
+          const cloudTime = Number(cloudDoc.updatedAt || 0);
+
+          if (cloudData && typeof cloudData === "object") {
+            if (localTime > cloudTime) {
+              await window.shotenCloudSave(window.shotenGetData());
+            } else {
+              window.shotenApplyCloudData(cloudData);
+              localStorage.setItem(KEY, JSON.stringify(cloudData));
+              localStorage.setItem("shoten_local_updated_at", String(cloudTime));
+            }
+          }
         } else {
-          // Cloud data is newer or equally recent: download it
-          window.shotenApplyCloudData(cloudData);
+          await window.shotenCloudSave(window.shotenGetData());
+        }
 
-          localStorage.setItem(KEY, JSON.stringify(cloudData));
-          localStorage.setItem(
-            "shoten_local_updated_at",
-            String(cloudTime)
-          );
+        if (status) {
+          status.textContent = t("Synced");
+          status.style.color = "#36B37E";
+        }
+      } catch (error) {
+        console.error("Cloud sync failed:", error);
+        if (status) {
+          status.textContent = t("Offline — saved on this device");
+          status.style.color = "#DD5F2C";
         }
       }
-    } else {
-      // First connection: upload existing local data
-      await window.shotenCloudSave(
-        window.shotenGetData()
-      );
-    }
-
-    const status = document.getElementById("syncStatus");
-    if (status) {
-      status.textContent = t("Synced");
-      status.style.color = "#36B37E";
-    }
-
-    document.body.style.visibility = "visible";
-  } catch (error) {
-    console.error("Cloud connection failed:", error);
-    document.body.style.visibility = "visible";
-    const status = document.getElementById("syncStatus");
-    if (status) {
-      status.textContent = t("Offline — saved on this device");
-      status.style.color = "#DD5F2C";
+    });
+  } catch (err) {
+    console.warn("Firebase offline fallback:", err);
+    if (localStorage.getItem("shoten_offline_access") === "yes") {
+      document.body.style.visibility = "visible";
+      if (status) {
+        status.textContent = t("Offline — saved on this device");
+        status.style.color = "#DD5F2C";
+      }
     }
   }
+}
+
+window.addEventListener("online", () => {
+  if (!window.shotenCloudSave) initCloud();
 });
+
+initCloud();
 </script>
 
 <script>
@@ -1201,3 +1209,4 @@ document.getElementById('installBtn').addEventListener('click', async () => {
 
 </body>
 </html>
+
