@@ -330,8 +330,6 @@ const normName=name=>String(name||'').trim().toLowerCase();
 function emptyCommunity(){
   return {
     directory:[],
-    invites:[],
-    members:[],
     groups:[],
     directChats:{},
     categories:{
@@ -348,11 +346,10 @@ function normalizeCommunity(raw){
   const cat=(raw.categories&&typeof raw.categories==='object')?raw.categories:{};
   return {
     directory:Array.isArray(raw.directory)?raw.directory:[],
-    invites:Array.isArray(raw.invites)?raw.invites:[],
-    members:Array.isArray(raw.members)?raw.members:[],
     groups:Array.isArray(raw.groups)?raw.groups.map(g=>({
       ...g,
       memberNames:Array.isArray(g.memberNames)?g.memberNames:(Array.isArray(g.memberHandles)?g.memberHandles:[]),
+      invites:Array.isArray(g.invites)?g.invites:[],
       messages:Array.isArray(g.messages)?g.messages:[]
     })):[],
     directChats:(raw.directChats&&typeof raw.directChats==='object')?raw.directChats:{},
@@ -508,11 +505,12 @@ owed:()=>S.customers.map(c=>[c,L.custBal(c)]).filter(x=>x[1]>0).sort((a,b)=>b[1]
 payable:()=>S.suppliers.reduce((a,s)=>a+Math.max(0,L.supBal(s)),0),
 points:()=>{
   const comm=S.community||emptyCommunity();
+  const groupMembers=comm.groups.reduce((a,g)=>a+(g.memberNames||[]).length,0);
   return S.sales.length*10
     +S.products.filter(p=>p.stock>0).length*3
     +S.customers.length*2
     +S.suppliers.length*2
-    +comm.members.length*5
+    +groupMembers*5
     +comm.groups.length*8;
 },
 findCust:n=>S.customers.find(c=>c.name.trim().toLowerCase()===n.trim().toLowerCase())};
@@ -566,7 +564,7 @@ purchase(){if(!S.suppliers.length||!S.products.length){toast('Add a supplier and
 createGroup(){
   const comm=S.community||(S.community=emptyCommunity());
   const myShop=S.shop.name||'My Shop';
-  modal('Create group',fld('gn','Group name')+'<p class="lbl" style="margin-top:8px">You will be the Admin of this group.</p>','Create',()=>{
+  modal('Create group',fld('gn','Group name')+'<p class="lbl" style="margin-top:8px">You will be the Admin. Invites and group members live inside this group.</p>','Create',()=>{
     const gn=v('gn').trim();
     if(!gn)return'Enter a group name.';
     const newGrp={
@@ -574,6 +572,7 @@ createGroup(){
       name:gn,
       adminShop:myShop,
       memberNames:[myShop],
+      invites:[],
       messages:[]
     };
     comm.groups.push(newGrp);
@@ -585,14 +584,16 @@ createGroup(){
 assignCategory(){
   const comm=S.community||(S.community=emptyCommunity());
   const options=[];
-  comm.members.forEach(m=>{
-    if(!options.some(o=>normName(o[0])===normName(m.shopName)))options.push([m.shopName,m.shopName]);
-  });
   S.suppliers.forEach(s=>{
     if(!options.some(o=>normName(o[0])===normName(s.name)))options.push([s.name,s.name+' (Supplier)']);
   });
   S.customers.forEach(c=>{
     if(!options.some(o=>normName(o[0])===normName(c.name)))options.push([c.name,c.name+' (Customer)']);
+  });
+  Object.keys(comm.directChats||{}).forEach(k=>{
+    const sample=(comm.directChats[k]||[]).find(m=>m.targetName);
+    const label=sample&&sample.targetName?sample.targetName:k;
+    if(!options.some(o=>normName(o[0])===normName(label)))options.push([label,label]);
   });
   modal(
     'Add to my private list',
@@ -638,42 +639,20 @@ commSwitch(d){
   commTab=d.ct;
   render();
 },
-sendInvite(d){
-  const comm=S.community||(S.community=emptyCommunity());
-  const targetShop=(d.shop||'').trim();
-  if(!targetShop)return toast('Enter a shop name');
-  if(normName(targetShop)===normName(S.shop.name))return toast('That is your own shop');
-  const exists=comm.invites.find(x=>normName(x.toShop)===normName(targetShop)&&x.status==='pending');
-  if(exists)return toast('Invite already sent');
-  if(comm.members.some(m=>normName(m.shopName)===normName(targetShop)))return toast('Already connected');
-  comm.invites.push({
-    id:uid(),
-    toShop:targetShop,
-    status:'pending',
-    t:Date.now()
-  });
+openChat(d){
+  const shop=(d.shop||'').trim();
+  if(!shop)return toast('Type a shop name first');
+  if(normName(shop)===normName(S.shop.name))return toast('That is your own shop');
+  chatWith=shop;
   commTab='people';
-  save();render();toast('Invite sent to '+targetShop);
+  render();
 },
-sendInviteFromInput(){
+openChatFromInput(){
   const inp=$('#commSearchInput');
   const q=(inp?inp.value:commQuery).trim();
-  if(!q)return toast('Type a shop name first');
-  act.sendInvite({shop:q});
+  if(!q)return toast('Type a shop name to chat');
+  act.openChat({shop:q});
 },
-acceptInvite(d){
-  const comm=S.community||(S.community=emptyCommunity());
-  const inv=comm.invites.find(x=>x.id===d.id);
-  if(!inv)return;
-  inv.status='accepted';
-  if(!comm.members.some(m=>normName(m.shopName)===normName(inv.toShop))){
-    comm.members.push({id:uid(),shopName:inv.toShop,t:Date.now()});
-  }
-  chatWith=inv.toShop;
-  commTab='people';
-  save();render();toast(inv.toShop+' added to members');
-},
-openChat(d){chatWith=d.shop;commTab='people';render()},
 closeChat(){chatWith=null;render()},
 sendDirectMsg(){
   const comm=S.community||(S.community=emptyCommunity());
@@ -683,21 +662,37 @@ sendDirectMsg(){
   if(!text)return toast('Write a message first');
   const k=normName(chatWith);
   if(!Array.isArray(comm.directChats[k]))comm.directChats[k]=[];
-  comm.directChats[k].push({id:uid(),sender:S.shop.name||'My Shop',text,t:Date.now()});
+  comm.directChats[k].push({id:uid(),sender:S.shop.name||'My Shop',targetName:chatWith,text,t:Date.now()});
   save();render();
 },
 openGroup(d){openGroupId=d.id;commTab='groups';render()},
 closeGroup(){openGroupId=null;render()},
-addGroupMember(){
+sendGroupInvite(){
   const comm=S.community||(S.community=emptyCommunity());
   const grp=comm.groups.find(g=>g.id===openGroupId);
-  if(!grp)return toast('Open a group first');
-  if(normName(grp.adminShop)!==normName(S.shop.name))return toast('Only the Admin can add members');
-  const selEl=$('#grpAddMemberSel');
-  const name=selEl?selEl.value:'';
-  if(!name)return toast('Choose a member');
-  if(!grp.memberNames.some(m=>normName(m)===normName(name)))grp.memberNames.push(name);
-  save();render();toast(name+' added to '+grp.name);
+  if(!grp)return toast('Create or open a group first');
+  if(normName(grp.adminShop)!==normName(S.shop.name))return toast('Only the group Admin can send invites');
+  const inp=$('#grpInviteInput');
+  const target=(inp?inp.value:'').trim();
+  if(!target)return toast('Enter a shop name to invite');
+  if(normName(target)===normName(S.shop.name))return toast('That is already your shop');
+  if(!Array.isArray(grp.invites))grp.invites=[];
+  if(grp.memberNames.some(m=>normName(m)===normName(target)))return toast('Already a member in this group');
+  if(grp.invites.some(i=>normName(i.toShop)===normName(target)&&i.status==='pending'))return toast('Invite already sent');
+  grp.invites.push({id:uid(),toShop:target,status:'pending',t:Date.now()});
+  save();render();toast('Invite sent for '+grp.name);
+},
+acceptGroupInvite(d){
+  const comm=S.community||(S.community=emptyCommunity());
+  const grp=comm.groups.find(g=>g.id===openGroupId);
+  if(!grp)return;
+  const inv=(grp.invites||[]).find(x=>x.id===d.id);
+  if(!inv)return;
+  inv.status='accepted';
+  if(!grp.memberNames.some(m=>normName(m)===normName(inv.toShop))){
+    grp.memberNames.push(inv.toShop);
+  }
+  save();render();toast(inv.toShop+' joined '+grp.name);
 },
 sendGroupMsg(){
   const comm=S.community||(S.community=emptyCommunity());
@@ -944,14 +939,21 @@ function commV(){
   const rk=rankInfo();
   const q=commQuery.trim().toLowerCase();
 
+  const chatNames=Object.keys(comm.directChats||{}).map(k=>{
+    const list=comm.directChats[k]||[];
+    const last=list.find(m=>m.targetName);
+    return last&&last.targetName?last.targetName:k;
+  });
+
   const knownShops=[
     ...comm.directory.map(d=>d.shopName),
-    ...comm.members.map(m=>m.shopName),
+    ...chatNames,
     ...S.suppliers.map(s=>s.name),
     ...S.customers.map(c=>c.name)
   ].filter((name,idx,arr)=>name&&normName(name)!==normName(myShop)&&arr.findIndex(x=>normName(x)===normName(name))===idx);
 
   const matched=q?knownShops.filter(name=>name.toLowerCase().includes(q)):knownShops;
+  const totalGroupMembers=comm.groups.reduce((a,g)=>a+(g.memberNames||[]).length,0);
 
   const pills=[
     ['rank','Live Rank'],
@@ -977,7 +979,7 @@ function commV(){
         <div class="row"><span>Products in stock × 3</span><b>${S.products.filter(x=>x.stock>0).length*3}</b></div>
         <div class="row"><span>Customers × 2</span><b>${S.customers.length*2}</b></div>
         <div class="row"><span>Suppliers × 2</span><b>${S.suppliers.length*2}</b></div>
-        <div class="row"><span>Connected members × 5</span><b>${comm.members.length*5}</b></div>
+        <div class="row"><span>Group members × 5</span><b>${totalGroupMembers*5}</b></div>
         <div class="row"><span>Groups created × 8</span><b>${comm.groups.length*8}</b></div>
       </div>
     `;
@@ -985,16 +987,16 @@ function commV(){
     if(chatWith){
       const msgs=comm.directChats[normName(chatWith)]||[];
       content=`
-        <button type="button" class="btn sec sm" data-a="closeChat" style="margin-bottom:10px">‹ Back to People</button>
+        <button type="button" class="btn sec sm" data-a="closeChat" style="margin-bottom:10px">‹ Back to People & Chat</button>
         <div class="card">
           <div class="row" style="padding-top:0">
             <h3>${esc(chatWith)}</h3>
-            ${bg('Member')}
+            ${bg('Direct chat')}
           </div>
           <div class="chat-scroll">
             ${msgs.length
               ? msgs.map(m=>`<div class="bub ${normName(m.sender)===normName(myShop)?'q':'a'}"><b>${esc(m.sender)}</b> <small style="opacity:.7">${fmtT(m.t)}</small><div>${esc(m.text)}</div></div>`).join('')
-              : '<div class="empty">No messages yet. Say hello below.</div>'}
+              : '<div class="empty">No messages yet. Chat directly with '+esc(chatWith)+' below.</div>'}
           </div>
           <label for="dmInput">Message</label>
           <input id="dmInput" placeholder="Type your message..." autocomplete="off">
@@ -1005,49 +1007,19 @@ function commV(){
     } else {
       content=`
         <div class="card">
-          <h3>Search shop by name</h3>
-          <label for="commSearchInput">Enter shop name to talk or invite</label>
+          <h3>Search shop & chat directly</h3>
+          <label for="commSearchInput">Type any shop name to chat without an invite</label>
           <input id="commSearchInput" value="${esc(commQuery)}" placeholder="Type shop name..." autocomplete="off">
           <div style="height:10px"></div>
-          <button type="button" class="btn full" data-a="sendInviteFromInput">Send invite</button>
+          <button type="button" class="btn full" data-a="openChatFromInput">Chat now</button>
           ${matched.length ? `
             <div style="margin-top:12px">
-              ${matched.map(shopName=>{
-                const isMem=comm.members.some(m=>normName(m.shopName)===normName(shopName));
-                const isInv=comm.invites.some(i=>normName(i.toShop)===normName(shopName)&&i.status==='pending');
-                return `<div class="row">
-                  <b>${esc(shopName)}</b>
-                  ${isMem
-                    ? `<button type="button" class="btn sec sm" data-a="openChat" data-shop="${esc(shopName)}">Talk</button>`
-                    : isInv
-                      ? bg('Invited','w')
-                      : `<button type="button" class="btn sm" data-a="sendInvite" data-shop="${esc(shopName)}">Invite</button>`}
-                </div>`;
-              }).join('')}
+              ${matched.map(shopName=>`<div class="row">
+                <b>${esc(shopName)}</b>
+                <button type="button" class="btn sm" data-a="openChat" data-shop="${esc(shopName)}">Chat</button>
+              </div>`).join('')}
             </div>
           ` : ''}
-        </div>
-
-        <div class="card">
-          <h3>Invites (${comm.invites.length})</h3>
-          ${comm.invites.length
-            ? comm.invites.map(inv=>`<div class="row">
-                <div><b>${esc(inv.toShop)}</b><div class="lbl">${inv.status==='accepted'?'Accepted':'Waiting for acceptance'}</div></div>
-                ${inv.status==='accepted'
-                  ? `<button type="button" class="btn sec sm" data-a="openChat" data-shop="${esc(inv.toShop)}">Talk</button>`
-                  : `<button type="button" class="btn sm" data-a="acceptInvite" data-id="${inv.id}">Accept</button>`}
-              </div>`).join('')
-            : '<div class="empty">No invites sent yet.</div>'}
-        </div>
-
-        <div class="card">
-          <h3>Members (${comm.members.length})</h3>
-          ${comm.members.length
-            ? comm.members.map(m=>`<div class="row">
-                <b>${esc(m.shopName)}</b>
-                <button type="button" class="btn sec sm" data-a="openChat" data-shop="${esc(m.shopName)}">Talk</button>
-              </div>`).join('')
-            : '<div class="empty">People who accept your invite become members here.</div>'}
         </div>
       `;
     }
@@ -1055,7 +1027,7 @@ function commV(){
     const grp=comm.groups.find(g=>g.id===openGroupId)||null;
     if(grp){
       const isAdmin=normName(grp.adminShop)===normName(myShop);
-      const addable=comm.members.filter(m=>!grp.memberNames.some(x=>normName(x)===normName(m.shopName)));
+      const grpInvites=Array.isArray(grp.invites)?grp.invites:[];
       content=`
         <button type="button" class="btn sec sm" data-a="closeGroup" style="margin-bottom:10px">‹ Back to Groups</button>
         <div class="card">
@@ -1067,18 +1039,32 @@ function commV(){
             ${isAdmin ? bg('Admin') : bg('Member')}
           </div>
 
-          <div class="lbl" style="margin-top:6px">Members: ${grp.memberNames.map(esc).join(', ')}</div>
+          <div class="split-box">
+            <b>Group Members (${grp.memberNames.length})</b>
+            ${grp.memberNames.length
+              ? grp.memberNames.map(m=>`<div class="row"><span>${esc(m)}</span>${normName(m)===normName(grp.adminShop)?bg('Admin'):bg('Member')}</div>`).join('')
+              : '<div class="empty">No members yet.</div>'}
+          </div>
 
-          ${isAdmin && addable.length ? `
-            <div class="split-box">
-              <label for="grpAddMemberSel" style="margin-top:0">Add member to group</label>
-              <select id="grpAddMemberSel">
-                ${addable.map(m=>`<option value="${esc(m.shopName)}">${esc(m.shopName)}</option>`).join('')}
-              </select>
+          <div class="split-box">
+            <b>Group Invites</b>
+            ${isAdmin ? `
+              <label for="grpInviteInput">Invite shop to ${esc(grp.name)}</label>
+              <input id="grpInviteInput" placeholder="Enter shop name to invite..." autocomplete="off">
               <div style="height:8px"></div>
-              <button type="button" class="btn sec sm full" data-a="addGroupMember">Add to group</button>
-            </div>
-          ` : ''}
+              <button type="button" class="btn sec sm full" data-a="sendGroupInvite">Send group invite</button>
+            ` : '<div class="lbl" style="margin-top:4px">Only the Admin can send invites for this group.</div>'}
+            ${grpInvites.length ? `
+              <div style="margin-top:10px">
+                ${grpInvites.map(inv=>`<div class="row">
+                  <div><b>${esc(inv.toShop)}</b><div class="lbl">${inv.status==='accepted'?'Joined group':'Invite pending'}</div></div>
+                  ${inv.status==='accepted'
+                    ? bg('Joined')
+                    : `<button type="button" class="btn sm" data-a="acceptGroupInvite" data-id="${inv.id}">Accept</button>`}
+                </div>`).join('')}
+              </div>
+            ` : ''}
+          </div>
 
           <div class="chat-scroll">
             ${grp.messages.length
@@ -1101,11 +1087,11 @@ function commV(){
             ? comm.groups.map(g=>`<div class="row">
                 <div>
                   <b>${esc(g.name)}</b>
-                  <div class="lbl">Admin: ${esc(g.adminShop)} · ${g.memberNames.length} member(s)</div>
+                  <div class="lbl">Admin: ${esc(g.adminShop)} · ${(g.memberNames||[]).length} member(s)</div>
                 </div>
                 <button type="button" class="btn sec sm" data-a="openGroup" data-id="${g.id}">Open</button>
               </div>`).join('')
-            : '<div class="empty">No groups yet. Create one above and you will be its Admin.</div>'}
+            : '<div class="empty">Create a group first to invite people and see group members here.</div>'}
         </div>
       `;
     }
