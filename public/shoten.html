@@ -339,6 +339,11 @@ const TRANSLATIONS = {
   "Edit": [
     "Edit", "बदलें", "ترمیم کریں", "সম্পাদনা",
     "సవరించండి", "संपादित करा", "திருத்து", "ફેરફાર કરો"
+  ],
+  "Reset all data": [
+    "Reset all data", "सभी डेटा रीसेट करें", "تمام ڈیٹا ری سیٹ کریں",
+    "সমস্ত ডেটা রিসেট করুন", "మొత్తం డేటాను రీసెట్ చేయండి", "सर्व डेटा रीसेट करा",
+    "அனைத்து தரவையும் மீட்டமை", "બધો ડેટા રીસેટ કરો"
   ]
 };
 
@@ -426,7 +431,8 @@ const translationObserver = new MutationObserver(() => {
 
 translationObserver.observe(document.body, {
   childList: true,
-  subtree: true
+  subtree: true,
+  characterData: true
 });
 
 const KEY='shoten_dashboard_v3',$=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
@@ -701,6 +707,28 @@ delAllStock(){
     toast('All stock deleted');
   });
 },
+resetAll(){
+  modal(
+    'Reset all data',
+    '<p>This will clear <b>all</b> cash/bank opening balances, customers, Udhaar, suppliers, stock, and transactions on this device and in the cloud.</p>',
+    'Reset everything',
+    ()=>{
+      const keepName=S.shop.name||'My Shop';
+      const keepPhone=S.shop.phone||'';
+      const keepTheme=S.theme||'auto';
+      const keepLang=getCurrentLang();
+      S=seed();
+      S.shop.name=keepName;
+      S.shop.phone=keepPhone;
+      S.theme=keepTheme;
+      S.language=keepLang;
+      cart=[];
+      openIds={};
+      ask=[];
+      toast('All data reset to zero');
+    }
+  );
+},
 saveSet(){S.shop.name=v('sn').trim()||'My Shop';S.shop.phone=v('sp').trim();S.theme=v('th');save();render();toast('Settings saved')},
 lang(){
   const langs = Object.entries(LANGUAGES).map(
@@ -822,6 +850,10 @@ function home(){
           </div>
         </div>
       </section>
+
+      <div style="margin-top:18px;text-align:center">
+        <button type="button" class="btn red full" data-a="resetAll">Reset all data</button>
+      </div>
     </div>
   `;
 }
@@ -1035,6 +1067,8 @@ const firebaseConfig = {
   measurementId: "G-HBNSDYZY04"
 };
 
+let onlineListenerBound = false;
+
 async function initCloud() {
   const status = document.getElementById("syncStatus");
 
@@ -1070,6 +1104,7 @@ async function initCloud() {
       localStorage.removeItem("shoten_offline_access");
       try {
         await signOut(auth);
+        window.location.replace("./shoten-login.html");
       } catch (error) {
         console.error(error);
         alert("Logout failed. Please try again.");
@@ -1160,9 +1195,12 @@ async function initCloud() {
   }
 }
 
-window.addEventListener("online", () => {
-  if (!window.shotenCloudSave) initCloud();
-});
+if (!onlineListenerBound) {
+  onlineListenerBound = true;
+  window.addEventListener("online", () => {
+    if (!window.shotenCloudSave) initCloud();
+  });
+}
 
 initCloud();
 </script>
@@ -1209,4 +1247,3 @@ document.getElementById('installBtn').addEventListener('click', async () => {
 
 </body>
 </html>
-
