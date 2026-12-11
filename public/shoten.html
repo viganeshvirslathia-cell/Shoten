@@ -55,7 +55,8 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%}#toast.on{opacity:1}
 .bub{padding:10px 14px;border-radius:14px;margin:6px 0;max-width:88%}.q{background:var(--or);color:#fff;margin-left:auto}.a{background:var(--card);border:1px solid var(--line)}
 .bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
-@media(min-width:700px){.qa{grid-template-columns:repeat(6,1fr)}}
+.chat-box{max-height:240px;overflow:auto;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:12px;margin:8px 0}
+@media(min-width:700px){.qa{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <header><div><h1 id="hn"></h1>
 <small data-i18n="checking_connection" id="syncStatus" style="display:block;margin-top:5px;color:#DD5F2C">
@@ -210,79 +211,9 @@ const TRANSLATIONS = {
     "More", "और", "مزید", "আরও", "మరిన్ని",
     "अधिक", "மேலும்", "વધુ"
   ],
-  "Find product": [
-    "Find product", "उत्पाद खोजें", "پروڈکٹ تلاش کریں",
-    "পণ্য খুঁজুন", "ఉత్పత్తిని కనుగొనండి", "उत्पादन शोधा",
-    "பொருளைத் தேடு", "ઉત્પાદન શોધો"
-  ],
-  "New bill": [
-    "New bill", "नया बिल", "نیا بل",
-    "নতুন বিল", "కొత్త బిల్లు", "नवीन बिल",
-    "புதிய பில்", "નવું બિલ"
-  ],
-  "Your bill is empty. Search and add products.": [
-    "Your bill is empty. Search and add products.",
-    "आपका बिल खाली है। उत्पाद खोजें और जोड़ें।",
-    "آپ کا بل خالی ہے۔ پروڈکٹس تلاش کریں اور شامل کریں۔",
-    "আপনার বিল খালি। পণ্য খুঁজুন এবং যোগ করুন।",
-    "మీ బిల్లు ఖాళీగా ఉంది. ఉత్పత్తులను వెతికి జోడించండి.",
-    "तुमचे बिल रिकामे आहे. उत्पादने शोधा आणि जोडा.",
-    "உங்கள் பில் காலியாக உள்ளது. பொருட்களைத் தேடிச் சேர்க்கவும்.",
-    "તમારું બિલ ખાલી છે. ઉત્પાદનો શોધો અને ઉમેરો."
-  ],
-  "Total": [
-    "Total", "कुल", "کل", "মোট",
-    "మొత్తం", "एकूण", "மொத்தம்", "કુલ"
-  ],
-  "Customer name (optional)": [
-    "Customer name (optional)", "ग्राहक का नाम (वैकल्पिक)", "گاہک کا نام (اختیاری)",
-    "গ্রাহকের নাম (ঐচ্ছিক)", "కస్టమర్ పేరు (ఐచ్ఛికం)", "ग्राहकाचे नाव (पर्यायी)",
-    "வாடிக்கையாளர் பெயர் (விரும்பினால்)", "ગ્રાહકનું નામ (વૈકલ્પિક)"
-  ],
-  "Payment method": [
-    "Payment method", "भुगतान का तरीका", "ادائیگی کا طریقہ",
-    "পেমেন্ট পদ্ধতি", "చెల్లింపు పద్ధతి", "पेमेंट पद्धत",
-    "பணம் செலுத்தும் முறை", "ચૂકવણીની પદ્ધતિ"
-  ],
-  "Complete sale": [
-    "Complete sale", "बिक्री पूरी करें", "فروخت مکمل کریں",
-    "বিক্রয় সম্পন্ন করুন", "అమ్మకాన్ని పూర్తి చేయండి", "विक्री पूर्ण करा",
-    "விற்பனையை முடி", "વેચાણ પૂર્ણ કરો"
-  ],
-  "Shop name": [
-    "Shop name", "दुकान का नाम", "دکان کا نام",
-    "দোকানের নাম", "దుకాణం పేరు", "दुकानाचे नाव",
-    "கடை பெயர்", "દુકાનનું નામ"
-  ],
-  "Shop phone": [
-    "Shop phone", "दुकान का फ़ोन", "دکان کا فون",
-    "দোকানের ফোন", "దుకాణం ఫోన్", "दुकानाचा फोन",
-    "கடை தொலைபேசி", "દુકાનનો ફોન"
-  ],
-  "Theme": [
-    "Theme", "थीम", "تھیم", "থিম",
-    "థీమ్", "थीम", "தீம்", "થીમ"
-  ],
-  "Save settings": [
-    "Save settings", "सेटिंग्स सहेजें", "سیٹنگز محفوظ کریں",
-    "সেটিংস সংরক্ষণ করুন", "సెట్టింగ్‌లను సేవ్ చేయండి", "सेटिंग्ज जतन करा",
-    "அமைப்புகளைச் சேமி", "સેટિંગ્સ સાચવો"
-  ],
-  "Export backup (JSON)": [
-    "Export backup (JSON)", "बैकअप एक्सपोर्ट करें (JSON)", "بیک اپ ایکسپورٹ کریں (JSON)",
-    "ব্যাকআপ এক্সপোর্ট করুন (JSON)", "బ్యాకప్ ఎగుమతి చేయండి (JSON)", "बॅकअप एक्सपोर्ट करा (JSON)",
-    "காப்புப்பிரதியை ஏற்றுமதி செய் (JSON)", "બેકઅપ નિકાસ કરો (JSON)"
-  ],
-  "Log out": [
-    "Log out", "लॉग आउट", "لاگ آؤٹ",
-    "লগ আউট", "లాగ్ అవుట్", "लॉग आउट",
-    "வெளியேறு", "લૉગ આઉટ"
-  ],
-  "Choose language": [
-    "Choose language", "भाषा चुनें", "زبان منتخب کریں",
-    "ভাষা নির্বাচন করুন", "భాషను ఎంచుకోండి",
-    "भाषा निवडा", "மொழியைத் தேர்ந்தெடுக்கவும்",
-    "ભાષા પસંદ કરો"
+  "Community": [
+    "Community", "समुदाय", "کمیونٹی", "কমিউনিটি",
+    "కమ్యూనిటీ", "समुदाय", "சமூகம்", "સમુદાય"
   ],
   "Cancel": [
     "Cancel", "रद्द करें", "منسوخ کریں", "বাতিল করুন",
@@ -291,54 +222,6 @@ const TRANSLATIONS = {
   "Save": [
     "Save", "सहेजें", "محفوظ کریں", "সংরক্ষণ করুন",
     "సేవ్ చేయండి", "जतन करा", "சேமி", "સાચવો"
-  ],
-  "Dashboard": [
-    "Dashboard", "डैशबोर्ड", "ڈیش بورڈ", "ড্যাশবোর্ড",
-    "డ్యాష్‌బోర్డ్", "डॅशबोर्ड", "டாஷ்போர்டு", "ડેશબોર્ડ"
-  ],
-  "Sales": [
-    "Sales", "बिक्री", "فروخت", "বিক্রয়",
-    "అమ్మకాలు", "विक्री", "விற்பனை", "વેચાણ"
-  ],
-  "Products": [
-    "Products", "उत्पाद", "مصنوعات", "পণ্য",
-    "ఉత్పత్తులు", "उत्पादने", "பொருட்கள்", "ઉત્પાદનો"
-  ],
-  "Customers": [
-    "Customers", "ग्राहक", "گاہک", "গ্রাহক",
-    "వినియోగదారులు", "ग्राहक", "வாடிக்கையாளர்கள்", "ગ્રાહકો"
-  ],
-  "Suppliers": [
-    "Suppliers", "आपूर्तिकर्ता", "سپلائرز", "সরবরাহকারী",
-    "సరఫరాదారులు", "पुरवठादार", "வழங்குநர்கள்", "સપ્લાયર્સ"
-  ],
-  "Expenses": [
-    "Expenses", "खर्च", "اخراجات", "খরচ",
-    "ఖర్చులు", "खर्च", "செலவுகள்", "ખર્ચ"
-  ],
-  "Reports": [
-    "Reports", "रिपोर्ट", "رپورٹس", "রিপোর্ট",
-    "నివేదికలు", "अहवाल", "அறிக்கைகள்", "અહેવાલો"
-  ],
-  "Settings": [
-    "Settings", "सेटिंग्स", "ترتیبات", "সেটিংস",
-    "సెట్టింగ్‌లు", "सेटिंग्ज", "அமைப்புகள்", "સેટિંગ્સ"
-  ],
-  "Search": [
-    "Search", "खोजें", "تلاش کریں", "অনুসন্ধান",
-    "వెతకండి", "शोधा", "தேடுக", "શોધો"
-  ],
-  "Close": [
-    "Close", "बंद करें", "بند کریں", "বন্ধ করুন",
-    "మూసివేయండి", "बंद करा", "மூடு", "બંધ કરો"
-  ],
-  "Delete": [
-    "Delete", "हटाएं", "حذف کریں", "মুছুন",
-    "తొలగించండి", "हटवा", "நீக்கு", "કાઢી નાખો"
-  ],
-  "Edit": [
-    "Edit", "बदलें", "ترمیم کریں", "সম্পাদনা",
-    "సవరించండి", "संपादित करा", "திருத்து", "ફેરફાર કરો"
   ],
   "Reset all data": [
     "Reset all data", "सभी डेटा रीसेट करें", "تمام ڈیٹا ری سیٹ کریں",
@@ -441,6 +324,44 @@ const inr=n=>'₹'+(Math.round((+n||0)*100)/100).toLocaleString('en-IN');
 const DAY=864e5,day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()},isT=t=>day0(t)===day0(Date.now());
 const fmtD=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
 const ACC={Cash:'cash',UPI:'upi',Card:'bank',Bank:'bank'};
+const handleOf=name=>String(name||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'shop';
+
+function emptyCommunity(){
+  return {
+    directory:[],      // registered shop profiles discovered/synced
+    invites:[],        // {id, toHandle, toShop, status:'pending'|'accepted', direction:'sent'|'received', t}
+    members:[],        // {id, handle, shopName, t}
+    groups:[],         // {id, name, adminHandle, adminShop, memberHandles:[], messages:[{id, sender, shopName, text, t}]}
+    directChats:{},    // { [handle]: [{id, sender, text, t}] }
+    categories:{       // strictly private to this user's own state
+      groups:[],       // handles or names placed in Groups
+      suppliers:[],    // handles or names placed in Suppliers
+      friends:[]       // handles or names placed in Friends
+    }
+  };
+}
+
+function normalizeCommunity(raw){
+  const base=emptyCommunity();
+  if(!raw||typeof raw!=='object')return base;
+  const cat=(raw.categories&&typeof raw.categories==='object')?raw.categories:{};
+  return {
+    directory:Array.isArray(raw.directory)?raw.directory:[],
+    invites:Array.isArray(raw.invites)?raw.invites:[],
+    members:Array.isArray(raw.members)?raw.members:[],
+    groups:Array.isArray(raw.groups)?raw.groups.map(g=>({
+      ...g,
+      memberHandles:Array.isArray(g.memberHandles)?g.memberHandles:[],
+      messages:Array.isArray(g.messages)?g.messages:[]
+    })):[],
+    directChats:(raw.directChats&&typeof raw.directChats==='object')?raw.directChats:{},
+    categories:{
+      groups:Array.isArray(cat.groups)?cat.groups:[],
+      suppliers:Array.isArray(cat.suppliers)?cat.suppliers:[],
+      friends:Array.isArray(cat.friends)?cat.friends:[]
+    }
+  };
+}
 
 function seed(){
   return {
@@ -455,7 +376,8 @@ function seed(){
     purchases:[],
     expenses:[],
     cpay:[],
-    spay:[]
+    spay:[],
+    community:emptyCommunity()
   };
 }
 
@@ -478,7 +400,8 @@ function normalizeState(raw){
     purchases:Array.isArray(raw.purchases)?raw.purchases:[],
     expenses:Array.isArray(raw.expenses)?raw.expenses:[],
     cpay:Array.isArray(raw.cpay)?raw.cpay:[],
-    spay:Array.isArray(raw.spay)?raw.spay:[]
+    spay:Array.isArray(raw.spay)?raw.spay:[],
+    community:normalizeCommunity(raw.community)
   };
 }
 
@@ -582,11 +505,20 @@ today(){const sl=S.sales.filter(s=>isT(s.t)),sales=sl.reduce((a,s)=>a+(+s.total|
 invVal:()=>S.products.reduce((a,p)=>a+(+p.cost||0)*Math.max(0,+p.stock||0),0),
 owed:()=>S.customers.map(c=>[c,L.custBal(c)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),
 payable:()=>S.suppliers.reduce((a,s)=>a+Math.max(0,L.supBal(s)),0),
-points:()=>S.sales.length*10+S.products.filter(p=>p.stock>0).length*3+S.customers.length*2+S.suppliers.length*2,
+points:()=>{
+  const comm=S.community||emptyCommunity();
+  return S.sales.length*10
+    +S.products.filter(p=>p.stock>0).length*3
+    +S.customers.length*2
+    +S.suppliers.length*2
+    +comm.members.length*5
+    +comm.groups.length*8;
+},
 findCust:n=>S.customers.find(c=>c.name.trim().toLowerCase()===n.trim().toLowerCase())};
 
 // ---- ui state ----
 let tab='home',sub=null,cart=[],pm='Cash',splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0},busy=false,openIds={},ask=[];
+let commTab='overview',commQuery='',activeChatHandle=null,activeGroupId=null;
 const IC={home:'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',book:'M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM9 8h6',more:'M5 12h.01M12 12h.01M19 12h.01'};
 const ico=n=>`<svg viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
 const toast=m=>{const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(toast.i);toast.i=setTimeout(()=>el.classList.remove('on'),2400)};
@@ -629,7 +561,59 @@ purchase(){if(!S.suppliers.length||!S.products.length){toast('Add a supplier and
  let paid=st==='paid'?tot:st==='part'?num(v('pamt')):0;if(!(paid>=0)||paid>tot)return'Amount paid must be between 0 and '+inr(tot)+'.';if(paid>0&&L.bal()[ACC[v('m')]]<paid)return'Not enough '+v('m')+' balance.';
  const prod=S.products.find(x=>x.id===v('p'));if(!prod)return'Select a valid product.';
  prod.stock+=q;S.purchases.push({id:uid(),t:Date.now(),sid:v('s'),pid:v('p'),qty:q,rate:r,total:tot,paid,method:v('m')});toast('Purchase recorded')});
- $('#st').onchange=e=>$('#pa').style.display=e.target.value==='part'?'block':'none'}};
+ $('#st').onchange=e=>$('#pa').style.display=e.target.value==='part'?'block':'none'},
+createGroup(){
+  const comm=S.community||(S.community=emptyCommunity());
+  const myHandle=handleOf(S.shop.name);
+  const myShop=S.shop.name||'My Shop';
+  modal('Create community group',fld('gn','Group name')+'<p class="lbl" style="margin-top:8px">You will be created as the Admin of this group.</p>','Create group',()=>{
+    const gn=v('gn').trim();
+    if(!gn)return'Enter a group name.';
+    comm.groups.push({
+      id:uid(),
+      name:gn,
+      adminHandle:myHandle,
+      adminShop:myShop,
+      memberHandles:[myHandle],
+      messages:[]
+    });
+    activeGroupId=comm.groups[comm.groups.length-1].id;
+    toast('Group created (Admin: '+myShop+')');
+  });
+},
+assignCategory(){
+  const comm=S.community||(S.community=emptyCommunity());
+  const options=[];
+  comm.members.forEach(m=>options.push([m.handle,m.shopName+' (@'+m.handle+')']));
+  S.suppliers.forEach(s=>{
+    const h=handleOf(s.name);
+    if(!options.some(o=>o[0]===h))options.push([h,s.name+' (Supplier)']);
+  });
+  S.customers.forEach(c=>{
+    const h=handleOf(c.name);
+    if(!options.some(o=>o[0]===h))options.push([h,c.name+' (Customer)']);
+  });
+  modal(
+    'Put in private category',
+    (options.length
+      ? sel('ct_who','Person / Shop',options)
+      : fld('ct_who','Shop name or username'))
+    + sel('ct_cat','Private list (only you see this)',[['groups','Groups'],['suppliers','Suppliers'],['friends','Friends']]),
+    'Save to list',
+    ()=>{
+      const rawWho=v('ct_who').trim();
+      const cat=v('ct_cat');
+      if(!rawWho)return'Enter or select a shop or person.';
+      const target=options.length?rawWho:handleOf(rawWho);
+      const label=options.length?(options.find(o=>o[0]===rawWho)||[rawWho,rawWho])[1]:rawWho;
+      ['groups','suppliers','friends'].forEach(k=>{
+        comm.categories[k]=comm.categories[k].filter(item=>item.handle!==target);
+      });
+      comm.categories[cat].push({handle:target,label,t:Date.now()});
+      toast('Added to '+cat);
+    }
+  );
+}};
 
 // ---- billing ----
 const cartTotal=()=>cart.reduce((a,i)=>a+i.qty*i.price,0);
@@ -649,6 +633,84 @@ function syncSplitInputsFromState(){
 const act={
 tab(d){tab=d.t;sub=d.s||null;render()},f(d){F[d.n](d.id)},
 sub(d){sub=d.s||null;render()},
+commTab(d){commTab=d.ct;render()},
+openCommTool(){tab='more';sub='comm';commTab='overview';render()},
+sendInvite(d){
+  const comm=S.community||(S.community=emptyCommunity());
+  const targetHandle=handleOf(d.handle||d.shop);
+  const targetShop=(d.shop||targetHandle).trim();
+  if(!targetShop)return toast('Enter a shop name');
+  if(targetHandle===handleOf(S.shop.name))return toast('That is your own shop');
+  const exists=comm.invites.find(x=>x.toHandle===targetHandle&&x.status==='pending');
+  if(exists)return toast('Invite already sent');
+  if(comm.members.some(m=>m.handle===targetHandle))return toast('Already a member');
+  comm.invites.push({
+    id:uid(),
+    toHandle:targetHandle,
+    toShop:targetShop,
+    status:'pending',
+    direction:'sent',
+    t:Date.now()
+  });
+  save();render();toast('Invite sent to '+targetShop);
+},
+sendInviteFromInput(){
+  const inp=$('#commSearchInput');
+  const q=(inp?inp.value:commQuery).trim();
+  if(!q)return toast('Type a shop name first');
+  act.sendInvite({shop:q,handle:handleOf(q)});
+},
+acceptInvite(d){
+  const comm=S.community||(S.community=emptyCommunity());
+  const inv=comm.invites.find(x=>x.id===d.id);
+  if(!inv)return;
+  inv.status='accepted';
+  if(!comm.members.some(m=>m.handle===inv.toHandle)){
+    comm.members.push({id:uid(),handle:inv.toHandle,shopName:inv.toShop,t:Date.now()});
+  }
+  save();render();toast(inv.toShop+' is now a member');
+},
+selectChat(d){activeChatHandle=d.handle;render()},
+sendDirectMsg(){
+  const comm=S.community||(S.community=emptyCommunity());
+  if(!activeChatHandle)return toast('Pick a member to message');
+  const inp=$('#dmInput');
+  const text=(inp?inp.value:'').trim();
+  if(!text)return toast('Type a message');
+  if(!Array.isArray(comm.directChats[activeChatHandle]))comm.directChats[activeChatHandle]=[];
+  comm.directChats[activeChatHandle].push({id:uid(),sender:S.shop.name||'My Shop',text,t:Date.now()});
+  save();render();
+},
+selectGroup(d){activeGroupId=d.id;render()},
+addGroupMember(){
+  const comm=S.community||(S.community=emptyCommunity());
+  const grp=comm.groups.find(g=>g.id===activeGroupId);
+  if(!grp)return toast('Select a group first');
+  const myHandle=handleOf(S.shop.name);
+  if(grp.adminHandle!==myHandle)return toast('Only the group admin can add members');
+  const selEl=$('#grpAddMemberSel');
+  const h=selEl?selEl.value:'';
+  if(!h)return toast('Select a member to add');
+  if(!grp.memberHandles.includes(h))grp.memberHandles.push(h);
+  save();render();toast('Member added to '+grp.name);
+},
+sendGroupMsg(){
+  const comm=S.community||(S.community=emptyCommunity());
+  const grp=comm.groups.find(g=>g.id===activeGroupId);
+  if(!grp)return toast('Select a group first');
+  const inp=$('#grpMsgInput');
+  const text=(inp?inp.value:'').trim();
+  if(!text)return toast('Type a group message');
+  grp.messages.push({id:uid(),sender:handleOf(S.shop.name),shopName:S.shop.name||'My Shop',text,t:Date.now()});
+  save();render();
+},
+removeFromCat(d){
+  const comm=S.community||(S.community=emptyCommunity());
+  const cat=d.cat;
+  if(!comm.categories[cat])return;
+  comm.categories[cat]=comm.categories[cat].filter(x=>x.handle!==d.handle);
+  save();render();toast('Removed from '+cat);
+},
 add(d){const p=S.products.find(x=>x.id===d.id);if(!p)return;const i=cart.find(x=>x.pid===p.id);if(p.stock<=0)return toast('Out of stock');if(i){if(i.qty+1>p.stock)return toast('Only '+p.stock+' in stock');i.qty++}else cart.push({pid:p.id,name:p.name,qty:1,price:p.price,cost:p.cost});render()},
 qty(d){const idx=+d.i,i=cart[idx];if(!i)return;const p=S.products.find(x=>x.id===i.pid);if(!p){cart.splice(idx,1);render();return}const q=i.qty+(+d.d);if(q<1)cart.splice(idx,1);else if(q>p.stock)return toast('Only '+p.stock+' in stock');else i.qty=q;render()},
 pm(d){
@@ -725,6 +787,8 @@ resetAll(){
       cart=[];
       openIds={};
       ask=[];
+      activeChatHandle=null;
+      activeGroupId=null;
       toast('All data reset to zero');
     }
   );
@@ -772,6 +836,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.c==='price'){const p=num(t.value);if(!(p>=0)){toast('Enter a valid price');render();return}cart[+t.dataset.i].price=p;render()}});
 document.addEventListener('input',e=>{
   if(e.target.id==='srch')res(e.target.value);
+  if(e.target.id==='commSearchInput')commQuery=e.target.value;
   if(e.target.dataset.split){
     splitVal[e.target.dataset.split]=num(e.target.value)||0;
     syncSplitInputsFromState();
@@ -784,11 +849,19 @@ const card=(l,val,c='')=>`<div class="card"><div class="lbl">${l}</div><div clas
 function res(q=''){const el=$('#res');if(!el)return;const l=S.products.filter(p=>p.name.toLowerCase().includes(q.trim().toLowerCase()));
  el.innerHTML=l.length?l.map(p=>`<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">${inr(p.price)} · ${p.stock} in stock</div></div><button type="button" class="btn sm" data-a="add" data-id="${p.id}" ${p.stock<=0?'disabled style="opacity:.4"':''}>Add</button></div>`).join(''):'<div class="empty">No matching product.</div>'}
 
+function rankInfo(){
+  const p=L.points();
+  if(p>=250)return{lv:'Gold',p,nx:null};
+  if(p>=100)return{lv:'Silver',p,nx:250};
+  return{lv:'Bronze',p,nx:100};
+}
+
 function home(){
   const T=L.today();
   const low=S.products.filter(p=>p.stock>0&&p.stock<=p.min);
   const out=S.products.filter(p=>p.stock<=0);
   const big=L.owed().filter(x=>x[1]>=1000);
+  const rk=rankInfo();
 
   const days=[...Array(7)].map((_,i)=>{
     const d=day0(Date.now())-(6-i)*DAY;
@@ -807,7 +880,7 @@ function home(){
     <div class="card hero">
       <div class="lbl">Today's sales</div>
       <div class="big">${inr(T.sales)}</div>
-      <div>${T.sl.length} bills recorded today</div>
+      <div>${T.sl.length} bills recorded today · Rank: <b>${esc(rk.lv)}</b> (${rk.p} pts)</div>
     </div>
 
     <div class="grid">
@@ -824,6 +897,7 @@ function home(){
       <button type="button" data-a="f" data-n="customer"><b>＋</b>Add customer</button>
       <button type="button" data-a="f" data-n="expense"><b>＋</b>Add expense</button>
       <button type="button" data-a="tab" data-t="stock"><b>▦</b>Inventory</button>
+      <button type="button" data-a="openCommTool"><b>◎</b>Community</button>
       <button type="button" data-a="tab" data-t="more"><b>•••</b>More tools</button>
     </div>
 
@@ -855,6 +929,192 @@ function home(){
         <button type="button" class="btn red full" data-a="resetAll">Reset all data</button>
       </div>
     </div>
+  `;
+}
+
+function commV(){
+  const comm=S.community||(S.community=normalizeCommunity(S.community));
+  const myShop=S.shop.name||'My Shop';
+  const myHandle=handleOf(myShop);
+  const rk=rankInfo();
+  const q=commQuery.trim().toLowerCase();
+
+  const allShops=[
+    ...comm.directory,
+    ...comm.members.map(m=>({handle:m.handle,shopName:m.shopName})),
+    ...S.suppliers.map(s=>({handle:handleOf(s.name),shopName:s.name})),
+    ...S.customers.map(c=>({handle:handleOf(c.name),shopName:c.name}))
+  ].filter((item,idx,arr)=>item.handle&&item.handle!==myHandle&&arr.findIndex(x=>x.handle===item.handle)===idx);
+
+  const matched=q?allShops.filter(x=>x.shopName.toLowerCase().includes(q)||x.handle.toLowerCase().includes(q)):allShops;
+
+  const subNav=[
+    ['overview','Rank & Search'],
+    ['invites','Invites & Members'],
+    ['groups','Groups'],
+    ['lists','My Lists']
+  ];
+
+  let body='';
+
+  if(commTab==='overview'){
+    body=`
+      <div class="card hero">
+        <div class="lbl">Live Community Rank</div>
+        <div class="big">${esc(rk.lv)}</div>
+        <div>${rk.p} real-time points · Shop ID: <b>@${esc(myHandle)}</b></div>
+      </div>
+
+      <div class="card">
+        <div class="lbl">Score Breakdown</div>
+        <div class="row"><span>Sales × 10</span><b>${S.sales.length*10}</b></div>
+        <div class="row"><span>Active stock × 3</span><b>${S.products.filter(x=>x.stock>0).length*3}</b></div>
+        <div class="row"><span>Customers × 2</span><b>${S.customers.length*2}</b></div>
+        <div class="row"><span>Suppliers × 2</span><b>${S.suppliers.length*2}</b></div>
+        <div class="row"><span>Community members × 5</span><b>${comm.members.length*5}</b></div>
+        <div class="row"><span>Groups × 8</span><b>${comm.groups.length*8}</b></div>
+      </div>
+
+      <div class="card">
+        <h3>Search shop & send invite</h3>
+        <label for="commSearchInput">Search by shop name or username</label>
+        <input id="commSearchInput" value="${esc(commQuery)}" placeholder="Type shop name..." autocomplete="off">
+        <div style="height:10px"></div>
+        <button type="button" class="btn full" data-a="sendInviteFromInput">Send invite to shop</button>
+        <div style="margin-top:12px">
+          ${matched.length
+            ? matched.map(x=>{
+                const isMem=comm.members.some(m=>m.handle===x.handle);
+                const isInv=comm.invites.some(i=>i.toHandle===x.handle&&i.status==='pending');
+                return `<div class="row">
+                  <div><b>${esc(x.shopName)}</b><div class="lbl">@${esc(x.handle)}</div></div>
+                  ${isMem
+                    ? bg('Member')
+                    : isInv
+                      ? bg('Invited','w')
+                      : `<button type="button" class="btn sm" data-a="sendInvite" data-handle="${esc(x.handle)}" data-shop="${esc(x.shopName)}">Invite</button>`}
+                </div>`;
+              }).join('')
+            : '<div class="empty">No matching shop found. Type a shop name above to send an invite.</div>'}
+        </div>
+      </div>
+    `;
+  } else if(commTab==='invites'){
+    const dmList=activeChatHandle?(comm.directChats[activeChatHandle]||[]):[];
+    body=`
+      <div class="card">
+        <h3>Invites</h3>
+        ${comm.invites.length
+          ? comm.invites.map(inv=>`<div class="row">
+              <div><b>${esc(inv.toShop)}</b><div class="lbl">@${esc(inv.toHandle)} · ${esc(inv.direction)}</div></div>
+              ${inv.status==='accepted'
+                ? bg('Accepted')
+                : `<button type="button" class="btn sm" data-a="acceptInvite" data-id="${inv.id}">Accept</button>`}
+            </div>`).join('')
+          : '<div class="empty">No invites yet. Search a shop to send an invite.</div>'}
+      </div>
+
+      <div class="card">
+        <h3>Members (${comm.members.length})</h3>
+        ${comm.members.length
+          ? comm.members.map(m=>`<div class="row">
+              <div><b>${esc(m.shopName)}</b><div class="lbl">@${esc(m.handle)}</div></div>
+              <button type="button" class="btn sec sm" data-a="selectChat" data-handle="${esc(m.handle)}">Chat</button>
+            </div>`).join('')
+          : '<div class="empty">Accepted invitees will appear here as members.</div>'}
+      </div>
+
+      ${activeChatHandle ? `
+        <div class="card">
+          <h3>Chat with @${esc(activeChatHandle)}</h3>
+          <div class="chat-box">
+            ${dmList.length
+              ? dmList.map(msg=>`<div class="bub ${msg.sender===(S.shop.name||'My Shop')?'q':'a'}"><b>${esc(msg.sender)}:</b> ${esc(msg.text)}</div>`).join('')
+              : '<div class="empty">No messages yet.</div>'}
+          </div>
+          <input id="dmInput" placeholder="Write a message..." autocomplete="off">
+          <div style="height:8px"></div>
+          <button type="button" class="btn full" data-a="sendDirectMsg">Send message</button>
+        </div>
+      ` : ''}
+    `;
+  } else if(commTab==='groups'){
+    const selGrp=comm.groups.find(g=>g.id===activeGroupId)||comm.groups[0]||null;
+    if(selGrp&&!activeGroupId)activeGroupId=selGrp.id;
+    const isAdmin=selGrp&&selGrp.adminHandle===myHandle;
+    const addableMembers=comm.members.filter(m=>selGrp&&!selGrp.memberHandles.includes(m.handle));
+    body=`
+      <div class="card">
+        <button type="button" class="btn full" data-a="f" data-n="createGroup">Create group (become Admin)</button>
+      </div>
+
+      <div class="card">
+        <h3>Your groups (${comm.groups.length})</h3>
+        ${comm.groups.length
+          ? comm.groups.map(g=>`<div class="row">
+              <div>
+                <b>${esc(g.name)}</b>
+                <div class="lbl">Admin: ${esc(g.adminShop)} · ${g.memberHandles.length} member(s)</div>
+              </div>
+              <button type="button" class="btn sec sm" data-a="selectGroup" data-id="${g.id}">Open</button>
+            </div>`).join('')
+          : '<div class="empty">No groups created yet.</div>'}
+      </div>
+
+      ${selGrp ? `
+        <div class="card">
+          <h3>${esc(selGrp.name)} ${isAdmin ? bg('Admin') : ''}</h3>
+          <div class="lbl">Members: ${selGrp.memberHandles.map(h=>'@'+h).join(', ')||'@'+myHandle}</div>
+
+          ${isAdmin && addableMembers.length ? `
+            <label for="grpAddMemberSel">Add member to group</label>
+            <select id="grpAddMemberSel">
+              ${addableMembers.map(m=>`<option value="${esc(m.handle)}">${esc(m.shopName)} (@${esc(m.handle)})</option>`).join('')}
+            </select>
+            <div style="height:8px"></div>
+            <button type="button" class="btn sec sm full" data-a="addGroupMember">Add to group</button>
+          ` : ''}
+
+          <div class="chat-box">
+            ${selGrp.messages.length
+              ? selGrp.messages.map(msg=>`<div class="bub ${msg.sender===myHandle?'q':'a'}"><b>${esc(msg.shopName)}:</b> ${esc(msg.text)}</div>`).join('')
+              : '<div class="empty">No messages in this group yet.</div>'}
+          </div>
+          <input id="grpMsgInput" placeholder="Message group..." autocomplete="off">
+          <div style="height:8px"></div>
+          <button type="button" class="btn full" data-a="sendGroupMsg">Send group message</button>
+        </div>
+      ` : ''}
+    `;
+  } else {
+    const renderCat=(key,title)=>{
+      const arr=comm.categories[key]||[];
+      return `<div class="card">
+        <h3>${title} (${arr.length})</h3>
+        ${arr.length
+          ? arr.map(item=>`<div class="row">
+              <div><b>${esc(item.label)}</b><div class="lbl">@${esc(item.handle)}</div></div>
+              <button type="button" class="btn sec sm" data-a="removeFromCat" data-cat="${key}" data-handle="${esc(item.handle)}">Remove</button>
+            </div>`).join('')
+          : '<div class="empty">No one placed in '+title+' yet.</div>'}
+      </div>`;
+    };
+    body=`
+      <div class="card">
+        <button type="button" class="btn full" data-a="f" data-n="assignCategory">Place person in Groups / Suppliers / Friends</button>
+        <p class="lbl" style="margin-top:8px">Private to your account: only you can see how you categorize people here.</p>
+      </div>
+      ${renderCat('groups','Groups')}
+      ${renderCat('suppliers','Suppliers')}
+      ${renderCat('friends','Friends')}
+    `;
+  }
+
+  return `
+    <div class="pills">
+      ${subNav.map(([k,lbl])=>`<button type="button" class="${commTab===k?'on':''}" data-a="commTab" data-ct="${k}">${lbl}</button>`).join('')}
+    </div>
+    ${body}
   `;
 }
 
@@ -961,9 +1221,9 @@ function khata(){const tot=S.customers.reduce((a,c)=>a+Math.max(0,L.custBal(c)),
  return `<div class="row" style="flex-wrap:wrap"><div data-a="toggle" data-id="${c.id}" style="cursor:pointer;flex:1"><b>${esc(c.name)}</b><div class="lbl">${esc(c.phone||'No phone')} · ${op?'Hide':'Show'} ledger</div></div><div style="text-align:right"><b class="${b>0?'r':'g'}">${inr(b)}</b><br>${b>0?`<button type="button" class="btn sm" data-a="f" data-n="collect" data-id="${c.id}">Collect</button>`:bg('Settled')}</div>
  ${op?`<div style="width:100%;font-size:13px">${c.open?`<div class="row"><span>Opening balance</span><span>${inr(c.open)}</span></div>`:''}${led.map(l=>`<div class="row"><span>${fmtD(l[0])} · ${esc(l[1])}</span><span class="${l[2]<0?'g':'r'}">${l[2]<0?'−':'+'}${inr(Math.abs(l[2]))}</span></div>`).join('')||(c.open?'':'<div class="empty">No activity yet.</div>')}</div>`:''}</div>`}).join(''):'<div class="empty">No customers yet.</div>'}</div>`}
 
-function more(){const items=[['money','Expenses & cash book'],['sup','Suppliers & purchases'],['reports','Reports'],['ask','Ask Shoten'],['rank','Community & rank'],['set','Settings']];
+function more(){const items=[['comm','Community'],['money','Expenses & cash book'],['sup','Suppliers & purchases'],['reports','Reports'],['ask','Ask Shoten'],['rank','Live rank'],['set','Settings']];
  if(!sub)return `<div class="card">${items.map(i=>`<div class="row" data-a="sub" data-s="${i[0]}" style="cursor:pointer;min-height:48px"><b>${i[1]}</b><span>›</span></div>`).join('')}</div>`;
- const back=`<button type="button" class="btn sec sm" data-a="sub" data-s="" style="margin-bottom:12px">‹ More</button>`;return back+({money,sup,reports,ask:askV,rank,set}[sub])()}
+ const back=`<button type="button" class="btn sec sm" data-a="sub" data-s="" style="margin-bottom:12px">‹ More</button>`;return back+({comm:commV,money,sup,reports,ask:askV,rank,set}[sub])()}
 
 function money(){const b=L.bal(),inn=S.sales.filter(s=>isT(s.t)).reduce((a,s)=>a+salePaidAmt(s),0)+S.cpay.filter(p=>isT(p.t)).reduce((a,p)=>a+(+p.amt||0),0),
  out=S.expenses.filter(e=>isT(e.t)).reduce((a,e)=>a+(+e.amt||0),0)+S.purchases.filter(p=>isT(p.t)).reduce((a,p)=>a+(+p.paid||0),0)+S.spay.filter(p=>isT(p.t)).reduce((a,p)=>a+(+p.amt||0),0),T=L.today();
@@ -983,10 +1243,9 @@ function reports(){const T=L.today(),pmx={};T.sl.forEach(s=>{const sp=saleSplits
 function askV(){const Q=[['sold','How much did I sell today?'],['restock','What should I restock?'],['owes','Who owes me the most?'],['top','Which product sold the most today?'],['sup','How much do I owe suppliers?'],['sum','Give me a summary of today']];
  return `<div class="card">${ask.map(a=>`<div class="bub q">${esc(a[0])}</div><div class="bub a">${esc(a[1])}</div>`).join('')||'<div class="empty">Tap a question. Answers come from your recorded data (not a general AI).</div>'}</div><div class="pills">${Q.map(q=>`<button type="button" data-a="ask" data-k="${q[0]}" data-q="${esc(q[1])}">${q[1]}</button>`).join('')}</div>`}
 
-function rank(){const p=L.points(),lv=p>=250?'Gold':p>=100?'Silver':'Bronze',nx=p>=250?null:p>=100?250:100;
- return `<div class="card hero"><div class="lbl">Local achievement level (this device only)</div><div class="big">${lv}</div><div>${p} points</div></div><div class="card">${nx?`<div class="lbl">${nx-p} points to ${nx===100?'Silver':'Gold'}</div><div class="bar"><i style="width:${Math.min(100,p/nx*100)}%"></i></div>`:'<b>Top level reached.</b>'}
- <div class="row"><span>Recorded sales × 10</span><b>${S.sales.length*10}</b></div><div class="row"><span>Products in stock × 3</span><b>${S.products.filter(x=>x.stock>0).length*3}</b></div><div class="row"><span>Customers × 2</span><b>${S.customers.length*2}</b></div><div class="row"><span>Suppliers × 2</span><b>${S.suppliers.length*2}</b></div></div>
- <p class="lbl">Higher tiers and community features require a shared backend.</p>`}
+function rank(){const rk=rankInfo(),p=rk.p,lv=rk.lv,nx=rk.nx;
+ return `<div class="card hero"><div class="lbl">Real-time rank</div><div class="big">${lv}</div><div>${p} points</div></div><div class="card">${nx?`<div class="lbl">${nx-p} points to ${nx===100?'Silver':'Gold'}</div><div class="bar"><i style="width:${Math.min(100,p/nx*100)}%"></i></div>`:'<b>Top level reached.</b>'}
+ <div class="row"><span>Recorded sales × 10</span><b>${S.sales.length*10}</b></div><div class="row"><span>Products in stock × 3</span><b>${S.products.filter(x=>x.stock>0).length*3}</b></div><div class="row"><span>Customers × 2</span><b>${S.customers.length*2}</b></div><div class="row"><span>Suppliers × 2</span><b>${S.suppliers.length*2}</b></div></div>`}
 
 function set(){const langLabel=LANGUAGES[getCurrentLang()]||S.language||'English';return `<div class="card">${fld('sn','Shop name','text',S.shop.name)}${fld('sp','Shop phone','tel',S.shop.phone)}${sel('th','Theme',[['auto','Match system'],['light','Light'],['dark','Dark']],S.theme)}<div style="height:12px"></div><button type="button" class="btn full" data-a="saveSet">Save settings</button></div>
  <div class="card"><button type="button" class="btn sec full" data-a="export">Export backup (JSON)</button>
@@ -1049,7 +1308,6 @@ if (!navigator.onLine) {
   }
 }
 
-// Show dashboard on this device after a previous successful login
 if (localStorage.getItem("shoten_offline_access") === "yes") {
   document.body.style.visibility = "visible";
 }
