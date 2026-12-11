@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#6c3ce8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <style>
-:root{--bg:#F7E7CF;--card:#fff;--ink:#1A1A1E;--mut:#6b6458;--line:#e6d5b8;--or:#DD5F2C;--teal:#2C7A67;--rust:#B23A26;--hd:#1A1A1E;--hdt:#F7E7CF}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141417;--card:#222227;--ink:#f3e9d8;--mut:#a79d8c;--line:#35353b;--hd:#0c0c0e;--hdt:#F7E7CF}}
-:root[data-theme="dark"]{--bg:#141417;--card:#222227;--ink:#f3e9d8;--mut:#a79d8c;--line:#35353b;--hd:#0c0c0e;--hdt:#F7E7CF}
+:root{--bg:#F7E7CF;--card:#fff;--ink:#1A1A1E;--mut:#6b6458;--line:#e6d5b8;--or:#DD5F2C;--teal:#2C7A67;--rust:#B23A26;--hd:#1A1A1E;--hdt:#F7E7CF;--rail:#141417;--side:#efe0c6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141417;--card:#222227;--ink:#f3e9d8;--mut:#a79d8c;--line:#35353b;--hd:#0c0c0e;--hdt:#F7E7CF;--rail:#0b0b0d;--side:#1b1b20}}
+:root[data-theme="dark"]{--bg:#141417;--card:#222227;--ink:#f3e9d8;--mut:#a79d8c;--line:#35353b;--hd:#0c0c0e;--hdt:#F7E7CF;--rail:#0b0b0d;--side:#1b1b20}
 *{box-sizing:border-box}html,body{margin:0}
 body{
   background:var(--bg);
@@ -23,7 +23,7 @@ header{background:var(--hd);color:var(--hdt);padding:14px 16px;display:flex;just
 header h1{font-size:22px}header small{opacity:.7;display:block;font-size:11px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--hd);z-index:10}
 .tg{width:44px;height:44px;border-radius:50%;border:1px solid #F7E7CF55;background:transparent;color:var(--hdt);cursor:pointer;display:grid;place-items:center;padding:0}.tg:active{transform:scale(.92)}.tg svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-main{max-width:760px;margin:0 auto;padding:16px}
+main{max-width:860px;margin:0 auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{margin:0}
 .lbl{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
@@ -55,7 +55,41 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%}#toast.on{opacity:1}
 .bub{padding:10px 14px;border-radius:14px;margin:6px 0;max-width:88%}.q{background:var(--or);color:#fff;margin-left:auto}.a{background:var(--card);border:1px solid var(--line)}
 .bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
-.chat-box{max-height:240px;overflow:auto;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:12px;margin:8px 0}
+
+/* ---- Discord-style Shoten Community Shell ---- */
+.dc-shell{display:grid;grid-template-columns:62px 220px 1fr;min-height:540px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--card)}
+.dc-rail{background:var(--rail);color:var(--hdt);padding:10px 0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.dc-srv{position:relative;width:44px;height:44px;border-radius:50%;border:0;background:#2a2a30;color:var(--hdt);font:700 14px Fraunces,Georgia,serif;cursor:pointer;display:grid;place-items:center;transition:border-radius .18s,background .18s}
+.dc-srv:hover,.dc-srv.on{border-radius:14px;background:var(--or);color:#fff}
+.dc-srv.on::before{content:"";position:absolute;left:-9px;width:4px;height:24px;border-radius:0 4px 4px 0;background:#fff}
+.dc-srv.add{background:#242429;color:var(--teal);border:1px dashed #2C7A6788}
+.dc-srv.add:hover{background:var(--teal);color:#fff}
+.dc-sep{width:28px;height:2px;background:#35353b;border-radius:2px;margin:2px 0}
+.dc-side{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.dc-side-hd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.dc-side-body{padding:8px;overflow:auto;flex:1}
+.dc-cat{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);padding:10px 6px 4px;display:flex;justify-content:space-between;align-items:center}
+.dc-ch{width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:7px 8px;color:var(--ink);font:500 13px inherit;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.dc-ch:hover{background:#0000000d}
+.dc-ch.on{background:var(--or);color:#fff;font-weight:600}
+.dc-ch .hash{opacity:.75;font-weight:700}
+.dc-me{padding:10px 12px;background:var(--hd);color:var(--hdt);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.dc-dot{width:9px;height:9px;border-radius:50%;background:#36B37E;display:inline-block;margin-right:5px}
+.dc-main{display:flex;flex-direction:column;min-width:0;background:var(--card)}
+.dc-top{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.dc-feed{flex:1;padding:12px 14px;overflow:auto;max-height:390px}
+.dc-msg{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.dc-msg:last-child{border:0}
+.dc-av{width:36px;height:36px;border-radius:50%;background:var(--hd);color:var(--hdt);font:700 13px Fraunces,Georgia,serif;display:grid;place-items:center;flex-shrink:0}
+.dc-av.me{background:var(--or);color:#fff}
+.dc-compose{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px;background:var(--bg)}
+.dc-compose input{min-height:42px;border-radius:10px}
+.dc-compose button{min-height:42px;padding:0 14px;white-space:nowrap}
+@media(max-width:680px){
+  .dc-shell{grid-template-columns:54px 1fr}
+  .dc-side{grid-column:2;border-right:0;border-bottom:1px solid var(--line);max-height:230px}
+  .dc-main{grid-column:1 / -1}
+}
 @media(min-width:700px){.qa{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <header><div><h1 id="hn"></h1>
@@ -323,20 +357,22 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const inr=n=>'₹'+(Math.round((+n||0)*100)/100).toLocaleString('en-IN');
 const DAY=864e5,day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()},isT=t=>day0(t)===day0(Date.now());
 const fmtD=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+const fmtT=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
 const ACC={Cash:'cash',UPI:'upi',Card:'bank',Bank:'bank'};
 const handleOf=name=>String(name||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'shop';
+const initials=name=>String(name||'SH').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'SH';
 
 function emptyCommunity(){
   return {
-    directory:[],      // registered shop profiles discovered/synced
-    invites:[],        // {id, toHandle, toShop, status:'pending'|'accepted', direction:'sent'|'received', t}
-    members:[],        // {id, handle, shopName, t}
-    groups:[],         // {id, name, adminHandle, adminShop, memberHandles:[], messages:[{id, sender, shopName, text, t}]}
-    directChats:{},    // { [handle]: [{id, sender, text, t}] }
-    categories:{       // strictly private to this user's own state
-      groups:[],       // handles or names placed in Groups
-      suppliers:[],    // handles or names placed in Suppliers
-      friends:[]       // handles or names placed in Friends
+    directory:[],
+    invites:[],
+    members:[],
+    groups:[],
+    directChats:{},
+    categories:{
+      groups:[],
+      suppliers:[],
+      friends:[]
     }
   };
 }
@@ -518,7 +554,7 @@ findCust:n=>S.customers.find(c=>c.name.trim().toLowerCase()===n.trim().toLowerCa
 
 // ---- ui state ----
 let tab='home',sub=null,cart=[],pm='Cash',splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0},busy=false,openIds={},ask=[];
-let commTab='overview',commQuery='',activeChatHandle=null,activeGroupId=null;
+let dcMode='home',commQuery='',activeChatHandle=null,activeGroupId=null;
 const IC={home:'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',book:'M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM9 8h6',more:'M5 12h.01M12 12h.01M19 12h.01'};
 const ico=n=>`<svg viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
 const toast=m=>{const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(toast.i);toast.i=setTimeout(()=>el.classList.remove('on'),2400)};
@@ -566,18 +602,20 @@ createGroup(){
   const comm=S.community||(S.community=emptyCommunity());
   const myHandle=handleOf(S.shop.name);
   const myShop=S.shop.name||'My Shop';
-  modal('Create community group',fld('gn','Group name')+'<p class="lbl" style="margin-top:8px">You will be created as the Admin of this group.</p>','Create group',()=>{
+  modal('Create server / group',fld('gn','Group name')+'<p class="lbl" style="margin-top:8px">You will be created as the Admin of this group.</p>','Create',()=>{
     const gn=v('gn').trim();
     if(!gn)return'Enter a group name.';
-    comm.groups.push({
+    const newGrp={
       id:uid(),
       name:gn,
       adminHandle:myHandle,
       adminShop:myShop,
       memberHandles:[myHandle],
       messages:[]
-    });
-    activeGroupId=comm.groups[comm.groups.length-1].id;
+    };
+    comm.groups.push(newGrp);
+    dcMode='group';
+    activeGroupId=newGrp.id;
     toast('Group created (Admin: '+myShop+')');
   });
 },
@@ -594,12 +632,12 @@ assignCategory(){
     if(!options.some(o=>o[0]===h))options.push([h,c.name+' (Customer)']);
   });
   modal(
-    'Put in private category',
+    'Organize private list',
     (options.length
-      ? sel('ct_who','Person / Shop',options)
+      ? sel('ct_who','Shop / Person',options)
       : fld('ct_who','Shop name or username'))
-    + sel('ct_cat','Private list (only you see this)',[['groups','Groups'],['suppliers','Suppliers'],['friends','Friends']]),
-    'Save to list',
+    + sel('ct_cat','Private category (only visible to you)',[['groups','Groups'],['suppliers','Suppliers'],['friends','Friends']]),
+    'Save',
     ()=>{
       const rawWho=v('ct_who').trim();
       const cat=v('ct_cat');
@@ -610,7 +648,7 @@ assignCategory(){
         comm.categories[k]=comm.categories[k].filter(item=>item.handle!==target);
       });
       comm.categories[cat].push({handle:target,label,t:Date.now()});
-      toast('Added to '+cat);
+      toast('Placed in '+cat);
     }
   );
 }};
@@ -633,8 +671,13 @@ function syncSplitInputsFromState(){
 const act={
 tab(d){tab=d.t;sub=d.s||null;render()},f(d){F[d.n](d.id)},
 sub(d){sub=d.s||null;render()},
-commTab(d){commTab=d.ct;render()},
-openCommTool(){tab='more';sub='comm';commTab='overview';render()},
+openCommTool(){tab='more';sub='comm';dcMode='home';render()},
+dcSwitch(d){
+  dcMode=d.m;
+  if(d.gid)activeGroupId=d.gid;
+  if(d.handle)activeChatHandle=d.handle;
+  render();
+},
 sendInvite(d){
   const comm=S.community||(S.community=emptyCommunity());
   const targetHandle=handleOf(d.handle||d.shop);
@@ -652,7 +695,8 @@ sendInvite(d){
     direction:'sent',
     t:Date.now()
   });
-  save();render();toast('Invite sent to '+targetShop);
+  dcMode='invites';
+  save();render();toast('Invite sent to @'+targetHandle);
 },
 sendInviteFromInput(){
   const inp=$('#commSearchInput');
@@ -668,9 +712,10 @@ acceptInvite(d){
   if(!comm.members.some(m=>m.handle===inv.toHandle)){
     comm.members.push({id:uid(),handle:inv.toHandle,shopName:inv.toShop,t:Date.now()});
   }
+  activeChatHandle=inv.toHandle;
+  dcMode='dm';
   save();render();toast(inv.toShop+' is now a member');
 },
-selectChat(d){activeChatHandle=d.handle;render()},
 sendDirectMsg(){
   const comm=S.community||(S.community=emptyCommunity());
   if(!activeChatHandle)return toast('Pick a member to message');
@@ -681,7 +726,6 @@ sendDirectMsg(){
   comm.directChats[activeChatHandle].push({id:uid(),sender:S.shop.name||'My Shop',text,t:Date.now()});
   save();render();
 },
-selectGroup(d){activeGroupId=d.id;render()},
 addGroupMember(){
   const comm=S.community||(S.community=emptyCommunity());
   const grp=comm.groups.find(g=>g.id===activeGroupId);
@@ -692,7 +736,7 @@ addGroupMember(){
   const h=selEl?selEl.value:'';
   if(!h)return toast('Select a member to add');
   if(!grp.memberHandles.includes(h))grp.memberHandles.push(h);
-  save();render();toast('Member added to '+grp.name);
+  save();render();toast('Member added to #'+grp.name);
 },
 sendGroupMsg(){
   const comm=S.community||(S.community=emptyCommunity());
@@ -700,7 +744,7 @@ sendGroupMsg(){
   if(!grp)return toast('Select a group first');
   const inp=$('#grpMsgInput');
   const text=(inp?inp.value:'').trim();
-  if(!text)return toast('Type a group message');
+  if(!text)return toast('Type a message');
   grp.messages.push({id:uid(),sender:handleOf(S.shop.name),shopName:S.shop.name||'My Shop',text,t:Date.now()});
   save();render();
 },
@@ -789,6 +833,7 @@ resetAll(){
       ask=[];
       activeChatHandle=null;
       activeGroupId=null;
+      dcMode='home';
       toast('All data reset to zero');
     }
   );
@@ -880,7 +925,7 @@ function home(){
     <div class="card hero">
       <div class="lbl">Today's sales</div>
       <div class="big">${inr(T.sales)}</div>
-      <div>${T.sl.length} bills recorded today · Rank: <b>${esc(rk.lv)}</b> (${rk.p} pts)</div>
+      <div>${T.sl.length} bills recorded today · Live Rank: <b>${esc(rk.lv)}</b> (${rk.p} pts)</div>
     </div>
 
     <div class="grid">
@@ -947,174 +992,217 @@ function commV(){
   ].filter((item,idx,arr)=>item.handle&&item.handle!==myHandle&&arr.findIndex(x=>x.handle===item.handle)===idx);
 
   const matched=q?allShops.filter(x=>x.shopName.toLowerCase().includes(q)||x.handle.toLowerCase().includes(q)):allShops;
+  const activeGrp=comm.groups.find(g=>g.id===activeGroupId)||null;
+  const pendingCount=comm.invites.filter(i=>i.status==='pending').length;
 
-  const subNav=[
-    ['overview','Rank & Search'],
-    ['invites','Invites & Members'],
-    ['groups','Groups'],
-    ['lists','My Lists']
-  ];
-
-  let body='';
-
-  if(commTab==='overview'){
-    body=`
-      <div class="card hero">
-        <div class="lbl">Live Community Rank</div>
-        <div class="big">${esc(rk.lv)}</div>
-        <div>${rk.p} real-time points · Shop ID: <b>@${esc(myHandle)}</b></div>
+  const renderPrivateCat=(key,title)=>{
+    const arr=comm.categories[key]||[];
+    return `
+      <div class="dc-cat">
+        <span>▾ ${title} (${arr.length})</span>
+        <button type="button" class="btn sec sm" style="min-height:24px;padding:0 6px;font-size:11px" data-a="f" data-n="assignCategory">+</button>
       </div>
-
-      <div class="card">
-        <div class="lbl">Score Breakdown</div>
-        <div class="row"><span>Sales × 10</span><b>${S.sales.length*10}</b></div>
-        <div class="row"><span>Active stock × 3</span><b>${S.products.filter(x=>x.stock>0).length*3}</b></div>
-        <div class="row"><span>Customers × 2</span><b>${S.customers.length*2}</b></div>
-        <div class="row"><span>Suppliers × 2</span><b>${S.suppliers.length*2}</b></div>
-        <div class="row"><span>Community members × 5</span><b>${comm.members.length*5}</b></div>
-        <div class="row"><span>Groups × 8</span><b>${comm.groups.length*8}</b></div>
-      </div>
-
-      <div class="card">
-        <h3>Search shop & send invite</h3>
-        <label for="commSearchInput">Search by shop name or username</label>
-        <input id="commSearchInput" value="${esc(commQuery)}" placeholder="Type shop name..." autocomplete="off">
-        <div style="height:10px"></div>
-        <button type="button" class="btn full" data-a="sendInviteFromInput">Send invite to shop</button>
-        <div style="margin-top:12px">
-          ${matched.length
-            ? matched.map(x=>{
-                const isMem=comm.members.some(m=>m.handle===x.handle);
-                const isInv=comm.invites.some(i=>i.toHandle===x.handle&&i.status==='pending');
-                return `<div class="row">
-                  <div><b>${esc(x.shopName)}</b><div class="lbl">@${esc(x.handle)}</div></div>
-                  ${isMem
-                    ? bg('Member')
-                    : isInv
-                      ? bg('Invited','w')
-                      : `<button type="button" class="btn sm" data-a="sendInvite" data-handle="${esc(x.handle)}" data-shop="${esc(x.shopName)}">Invite</button>`}
-                </div>`;
-              }).join('')
-            : '<div class="empty">No matching shop found. Type a shop name above to send an invite.</div>'}
-        </div>
-      </div>
+      ${arr.length
+        ? arr.map(item=>`<div class="dc-ch" style="cursor:default">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="hash">#</span> ${esc(item.label)}</span>
+            <button type="button" style="border:0;background:transparent;color:var(--rust);cursor:pointer;font-weight:700" data-a="removeFromCat" data-cat="${key}" data-handle="${esc(item.handle)}" title="Remove">×</button>
+          </div>`).join('')
+        : `<div style="font-size:12px;color:var(--mut);padding:2px 8px">Empty</div>`}
     `;
-  } else if(commTab==='invites'){
-    const dmList=activeChatHandle?(comm.directChats[activeChatHandle]||[]):[];
-    body=`
-      <div class="card">
-        <h3>Invites</h3>
-        ${comm.invites.length
-          ? comm.invites.map(inv=>`<div class="row">
-              <div><b>${esc(inv.toShop)}</b><div class="lbl">@${esc(inv.toHandle)} · ${esc(inv.direction)}</div></div>
-              ${inv.status==='accepted'
-                ? bg('Accepted')
-                : `<button type="button" class="btn sm" data-a="acceptInvite" data-id="${inv.id}">Accept</button>`}
-            </div>`).join('')
-          : '<div class="empty">No invites yet. Search a shop to send an invite.</div>'}
-      </div>
+  };
 
-      <div class="card">
-        <h3>Members (${comm.members.length})</h3>
-        ${comm.members.length
-          ? comm.members.map(m=>`<div class="row">
-              <div><b>${esc(m.shopName)}</b><div class="lbl">@${esc(m.handle)}</div></div>
-              <button type="button" class="btn sec sm" data-a="selectChat" data-handle="${esc(m.handle)}">Chat</button>
-            </div>`).join('')
-          : '<div class="empty">Accepted invitees will appear here as members.</div>'}
-      </div>
+  let mainHeader='';
+  let mainBody='';
 
-      ${activeChatHandle ? `
-        <div class="card">
-          <h3>Chat with @${esc(activeChatHandle)}</h3>
-          <div class="chat-box">
-            ${dmList.length
-              ? dmList.map(msg=>`<div class="bub ${msg.sender===(S.shop.name||'My Shop')?'q':'a'}"><b>${esc(msg.sender)}:</b> ${esc(msg.text)}</div>`).join('')
-              : '<div class="empty">No messages yet.</div>'}
+  if(dcMode==='group'&&activeGrp){
+    const isAdmin=activeGrp.adminHandle===myHandle;
+    const addable=comm.members.filter(m=>!activeGrp.memberHandles.includes(m.handle));
+    mainHeader=`
+      <div>
+        <b># ${esc(activeGrp.name)}</b>
+        <div class="lbl">Admin: ${esc(activeGrp.adminShop)} · ${activeGrp.memberHandles.length} member(s)</div>
+      </div>
+      ${isAdmin ? bg('Admin') : bg('Member')}
+    `;
+    mainBody=`
+      <div class="dc-feed">
+        ${isAdmin && addable.length ? `
+          <div class="split-box" style="margin-top:0">
+            <div class="lbl">Admin tools · Add accepted member</div>
+            <div style="display:flex;gap:6px;margin-top:6px">
+              <select id="grpAddMemberSel" style="min-height:38px">
+                ${addable.map(m=>`<option value="${esc(m.handle)}">${esc(m.shopName)} (@${esc(m.handle)})</option>`).join('')}
+              </select>
+              <button type="button" class="btn sm" data-a="addGroupMember">Add</button>
+            </div>
           </div>
-          <input id="dmInput" placeholder="Write a message..." autocomplete="off">
-          <div style="height:8px"></div>
-          <button type="button" class="btn full" data-a="sendDirectMsg">Send message</button>
-        </div>
-      ` : ''}
-    `;
-  } else if(commTab==='groups'){
-    const selGrp=comm.groups.find(g=>g.id===activeGroupId)||comm.groups[0]||null;
-    if(selGrp&&!activeGroupId)activeGroupId=selGrp.id;
-    const isAdmin=selGrp&&selGrp.adminHandle===myHandle;
-    const addableMembers=comm.members.filter(m=>selGrp&&!selGrp.memberHandles.includes(m.handle));
-    body=`
-      <div class="card">
-        <button type="button" class="btn full" data-a="f" data-n="createGroup">Create group (become Admin)</button>
-      </div>
-
-      <div class="card">
-        <h3>Your groups (${comm.groups.length})</h3>
-        ${comm.groups.length
-          ? comm.groups.map(g=>`<div class="row">
-              <div>
-                <b>${esc(g.name)}</b>
-                <div class="lbl">Admin: ${esc(g.adminShop)} · ${g.memberHandles.length} member(s)</div>
+        ` : ''}
+        ${activeGrp.messages.length
+          ? activeGrp.messages.map(msg=>`
+              <div class="dc-msg">
+                <div class="dc-av ${msg.sender===myHandle?'me':''}">${esc(initials(msg.shopName))}</div>
+                <div style="min-width:0;flex:1">
+                  <div><b>${esc(msg.shopName)}</b> <small class="lbl">${fmtT(msg.t)}</small></div>
+                  <div>${esc(msg.text)}</div>
+                </div>
               </div>
-              <button type="button" class="btn sec sm" data-a="selectGroup" data-id="${g.id}">Open</button>
-            </div>`).join('')
-          : '<div class="empty">No groups created yet.</div>'}
+            `).join('')
+          : `<div class="empty">Welcome to <b>#${esc(activeGrp.name)}</b>. Send the first message below.</div>`}
       </div>
-
-      ${selGrp ? `
-        <div class="card">
-          <h3>${esc(selGrp.name)} ${isAdmin ? bg('Admin') : ''}</h3>
-          <div class="lbl">Members: ${selGrp.memberHandles.map(h=>'@'+h).join(', ')||'@'+myHandle}</div>
-
-          ${isAdmin && addableMembers.length ? `
-            <label for="grpAddMemberSel">Add member to group</label>
-            <select id="grpAddMemberSel">
-              ${addableMembers.map(m=>`<option value="${esc(m.handle)}">${esc(m.shopName)} (@${esc(m.handle)})</option>`).join('')}
-            </select>
-            <div style="height:8px"></div>
-            <button type="button" class="btn sec sm full" data-a="addGroupMember">Add to group</button>
-          ` : ''}
-
-          <div class="chat-box">
-            ${selGrp.messages.length
-              ? selGrp.messages.map(msg=>`<div class="bub ${msg.sender===myHandle?'q':'a'}"><b>${esc(msg.shopName)}:</b> ${esc(msg.text)}</div>`).join('')
-              : '<div class="empty">No messages in this group yet.</div>'}
-          </div>
-          <input id="grpMsgInput" placeholder="Message group..." autocomplete="off">
-          <div style="height:8px"></div>
-          <button type="button" class="btn full" data-a="sendGroupMsg">Send group message</button>
-        </div>
-      ` : ''}
+      <div class="dc-compose">
+        <input id="grpMsgInput" placeholder="Message #${esc(activeGrp.name)}" autocomplete="off">
+        <button type="button" class="btn" data-a="sendGroupMsg">Send</button>
+      </div>
+    `;
+  } else if(dcMode==='dm'&&activeChatHandle){
+    const member=comm.members.find(m=>m.handle===activeChatHandle);
+    const title=member?member.shopName:'@'+activeChatHandle;
+    const msgs=comm.directChats[activeChatHandle]||[];
+    mainHeader=`
+      <div>
+        <b>@ ${esc(title)}</b>
+        <div class="lbl">Direct shop chat · @${esc(activeChatHandle)}</div>
+      </div>
+      ${bg('Member')}
+    `;
+    mainBody=`
+      <div class="dc-feed">
+        ${msgs.length
+          ? msgs.map(msg=>`
+              <div class="dc-msg">
+                <div class="dc-av ${msg.sender===myShop?'me':''}">${esc(initials(msg.sender))}</div>
+                <div style="min-width:0;flex:1">
+                  <div><b>${esc(msg.sender)}</b> <small class="lbl">${fmtT(msg.t)}</small></div>
+                  <div>${esc(msg.text)}</div>
+                </div>
+              </div>
+            `).join('')
+          : `<div class="empty">Start talking with <b>${esc(title)}</b>.</div>`}
+      </div>
+      <div class="dc-compose">
+        <input id="dmInput" placeholder="Message @${esc(activeChatHandle)}" autocomplete="off">
+        <button type="button" class="btn" data-a="sendDirectMsg">Send</button>
+      </div>
+    `;
+  } else if(dcMode==='invites'){
+    mainHeader=`
+      <div>
+        <b>✉ Invites & Members</b>
+        <div class="lbl">Accepted invites join your members list</div>
+      </div>
+      ${bg(comm.members.length+' Members')}
+    `;
+    mainBody=`
+      <div class="dc-feed">
+        ${comm.invites.length
+          ? comm.invites.map(inv=>`
+              <div class="row">
+                <div><b>${esc(inv.toShop)}</b><div class="lbl">@${esc(inv.toHandle)} · ${esc(inv.direction)}</div></div>
+                ${inv.status==='accepted'
+                  ? `<button type="button" class="btn sec sm" data-a="dcSwitch" data-m="dm" data-handle="${esc(inv.toHandle)}">Message</button>`
+                  : `<button type="button" class="btn sm" data-a="acceptInvite" data-id="${inv.id}">Accept invite</button>`}
+              </div>
+            `).join('')
+          : '<div class="empty">No pending or accepted invites yet. Search a shop name to send an invite.</div>'}
+      </div>
     `;
   } else {
-    const renderCat=(key,title)=>{
-      const arr=comm.categories[key]||[];
-      return `<div class="card">
-        <h3>${title} (${arr.length})</h3>
-        ${arr.length
-          ? arr.map(item=>`<div class="row">
-              <div><b>${esc(item.label)}</b><div class="lbl">@${esc(item.handle)}</div></div>
-              <button type="button" class="btn sec sm" data-a="removeFromCat" data-cat="${key}" data-handle="${esc(item.handle)}">Remove</button>
-            </div>`).join('')
-          : '<div class="empty">No one placed in '+title+' yet.</div>'}
-      </div>`;
-    };
-    body=`
-      <div class="card">
-        <button type="button" class="btn full" data-a="f" data-n="assignCategory">Place person in Groups / Suppliers / Friends</button>
-        <p class="lbl" style="margin-top:8px">Private to your account: only you can see how you categorize people here.</p>
+    mainHeader=`
+      <div>
+        <b>◎ Shoten Community Hub</b>
+        <div class="lbl">Real-time rank: ${esc(rk.lv)} (${rk.p} pts)</div>
       </div>
-      ${renderCat('groups','Groups')}
-      ${renderCat('suppliers','Suppliers')}
-      ${renderCat('friends','Friends')}
+      <button type="button" class="btn sm" data-a="f" data-n="assignCategory">+ Private List</button>
+    `;
+    mainBody=`
+      <div class="dc-feed">
+        <div class="card hero" style="margin-bottom:10px">
+          <div class="lbl">Live Community Rank</div>
+          <div class="big">${esc(rk.lv)} · ${rk.p} pts</div>
+          <div>Shop username: <b>@${esc(myHandle)}</b> · ${rk.nx?(rk.nx-rk.p)+' pts to next tier':'Top tier reached'}</div>
+        </div>
+
+        <label for="commSearchInput" style="margin-top:4px">Find shop by name to talk or invite</label>
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <input id="commSearchInput" value="${esc(commQuery)}" placeholder="Search shop name..." autocomplete="off">
+          <button type="button" class="btn" data-a="sendInviteFromInput">Invite</button>
+        </div>
+
+        ${matched.length
+          ? matched.map(x=>{
+              const isMem=comm.members.some(m=>m.handle===x.handle);
+              const isInv=comm.invites.some(i=>i.toHandle===x.handle&&i.status==='pending');
+              return `<div class="row">
+                <div><b>${esc(x.shopName)}</b><div class="lbl">@${esc(x.handle)}</div></div>
+                ${isMem
+                  ? `<button type="button" class="btn sec sm" data-a="dcSwitch" data-m="dm" data-handle="${esc(x.handle)}">Chat</button>`
+                  : isInv
+                    ? bg('Invited','w')
+                    : `<button type="button" class="btn sm" data-a="sendInvite" data-handle="${esc(x.handle)}" data-shop="${esc(x.shopName)}">Invite</button>`}
+              </div>`;
+            }).join('')
+          : '<div class="empty">Type any shop name above and tap <b>Invite</b> to connect.</div>'}
+      </div>
     `;
   }
 
   return `
-    <div class="pills">
-      ${subNav.map(([k,lbl])=>`<button type="button" class="${commTab===k?'on':''}" data-a="commTab" data-ct="${k}">${lbl}</button>`).join('')}
+    <div class="dc-shell">
+      <!-- Left Discord Server Rail -->
+      <div class="dc-rail">
+        <button type="button" class="dc-srv ${dcMode==='home'?'on':''}" data-a="dcSwitch" data-m="home" title="Rank & Search">◎</button>
+        <button type="button" class="dc-srv ${dcMode==='invites'?'on':''}" data-a="dcSwitch" data-m="invites" title="Invites (${pendingCount})">✉</button>
+        <div class="dc-sep"></div>
+        ${comm.groups.map(g=>`
+          <button type="button" class="dc-srv ${dcMode==='group'&&activeGroupId===g.id?'on':''}" data-a="dcSwitch" data-m="group" data-gid="${g.id}" title="${esc(g.name)}">
+            ${esc(initials(g.name))}
+          </button>
+        `).join('')}
+        <button type="button" class="dc-srv add" data-a="f" data-n="createGroup" title="Create Group (Admin)">＋</button>
+      </div>
+
+      <!-- Middle Channel & Private Lists Sidebar -->
+      <div class="dc-side">
+        <div class="dc-side-hd">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(myShop)}</span>
+          ${bg(rk.lv)}
+        </div>
+        <div class="dc-side-body">
+          <button type="button" class="dc-ch ${dcMode==='home'?'on':''}" data-a="dcSwitch" data-m="home">
+            <span><span class="hash">◎</span> Rank & Search</span>
+          </button>
+          <button type="button" class="dc-ch ${dcMode==='invites'?'on':''}" data-a="dcSwitch" data-m="invites">
+            <span><span class="hash">✉</span> Invites</span>
+            ${pendingCount?`<span>${pendingCount}</span>`:''}
+          </button>
+
+          <div class="dc-cat">
+            <span>▾ Members (${comm.members.length})</span>
+          </div>
+          ${comm.members.length
+            ? comm.members.map(m=>`
+                <button type="button" class="dc-ch ${dcMode==='dm'&&activeChatHandle===m.handle?'on':''}" data-a="dcSwitch" data-m="dm" data-handle="${esc(m.handle)}">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="hash">@</span> ${esc(m.shopName)}</span>
+                </button>
+              `).join('')
+            : '<div style="font-size:12px;color:var(--mut);padding:2px 8px">No members yet</div>'}
+
+          ${renderPrivateCat('groups','Groups')}
+          ${renderPrivateCat('suppliers','Suppliers')}
+          ${renderPrivateCat('friends','Friends')}
+        </div>
+        <div class="dc-me">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><i class="dc-dot"></i>@${esc(myHandle)}</span>
+          <span>${rk.p} pts</span>
+        </div>
+      </div>
+
+      <!-- Right Main Channel / Chat Pane -->
+      <div class="dc-main">
+        <div class="dc-top">${mainHeader}</div>
+        ${mainBody}
+      </div>
     </div>
-    ${body}
   `;
 }
 
