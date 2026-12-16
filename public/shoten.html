@@ -720,6 +720,18 @@ function syncSplitInputsFromState(){
     sumEl.className='lbl '+(Math.abs(diff)<1e-9?'g':diff<0?'r':'o');
   }
 }
+function syncCartTotalsInPlace(){
+  cart.forEach((item,idx)=>{
+    const unitEl=$('#cartUnit_'+idx);
+    const lineEl=$('#cartLine_'+idx);
+    if(unitEl)unitEl.textContent=inr(item.price)+' each';
+    if(lineEl)lineEl.textContent=inr(item.qty*item.price);
+  });
+  const totEl=$('#billTotal');
+  if(totEl)totEl.textContent=inr(cartTotal());
+  if(pm==='Split')syncSplitInputsFromState();
+}
+
 const act={
 tab(d){tab=d.t;sub=d.s||null;render()},f(d){F[d.n](d.id)},
 sub(d){sub=d.s||null;render()},
@@ -902,6 +914,10 @@ resetAll(){
       chatWith=null;
       openGroupId=null;
       commTab='chats';
+      RT.activePeer=null;
+      RT.messages=[];
+      if(RT.unsubPeer){RT.unsubPeer();RT.unsubPeer=null}
+      if(RT.unsubMsgs){RT.unsubMsgs();RT.unsubMsgs=null}
       toast('All data deleted');
     }
   );
@@ -935,7 +951,7 @@ lang(){
     }
   );
 },
-  export(){const a=document.createElement('a');a.href='data:application/json,'+encodeURIComponent(JSON.stringify(S,null,1));a.download='shoten-backup.json';a.click()},
+export(){const a=document.createElement('a');a.href='data:application/json,'+encodeURIComponent(JSON.stringify(S,null,1));a.download='shoten-backup.json';a.click()},
 ask(d){const T=L.today(),o=L.owed();const A={
  sold:'You sold '+inr(T.sales)+' today in '+T.sl.length+' bill(s).',
  restock:(()=>{const l=S.products.filter(p=>p.stock<=p.min);return l.length?'Restock: '+l.map(p=>p.name+' ('+p.stock+' left)').join(', ')+'.':'Nothing needs restocking right now.'})(),
@@ -946,9 +962,32 @@ ask(d){const T=L.today(),o=L.owed();const A={
  ask.push([d.q,A[d.k]]);render()}};
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){const f=act[b.dataset.a];f&&f(b.dataset)}});
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.c==='price'){const p=num(t.value);if(!(p>=0)){toast('Enter a valid price');render();return}cart[+t.dataset.i].price=p;render()}});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.c==='price'){
+    const idx=+t.dataset.i;
+    const p=num(t.value);
+    if(!(p>=0)){
+      toast('Enter a valid price');
+      t.value=cart[idx]?cart[idx].price:0;
+      return;
+    }
+    if(cart[idx]){
+      cart[idx].price=p;
+      syncCartTotalsInPlace();
+    }
+  }
+});
 document.addEventListener('input',e=>{
   if(e.target.id==='srch')res(e.target.value);
+  if(e.target.dataset.c==='price'){
+    const idx=+e.target.dataset.i;
+    const p=num(e.target.value);
+    if(p>=0&&cart[idx]){
+      cart[idx].price=p;
+      syncCartTotalsInPlace();
+    }
+  }
   if(e.target.id==='commSearchInput'){
     commQuery=e.target.value;
     clearTimeout(RT.searchTimer);
@@ -961,6 +1000,13 @@ document.addEventListener('input',e=>{
     splitVal[e.target.dataset.split]=num(e.target.value)||0;
     syncSplitInputsFromState();
   }
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  if(e.target.id==='dmInput'){e.preventDefault();act.sendDirectMsg()}
+  else if(e.target.id==='grpMsgInput'){e.preventDefault();act.sendGroupMsg()}
+  else if(e.target.id==='grpInviteInput'){e.preventDefault();act.sendGroupInvite()}
+  else if(e.target.id==='commSearchInput'){e.preventDefault();act.openChatFromInput()}
 });
 
 // ---- views ----
@@ -1271,7 +1317,7 @@ function bill(){
         <div class="row">
           <div style="flex:1">
             <b>${esc(i.name)}</b>
-            <div class="lbl">${inr(i.price)} each</div>
+            <div id="cartUnit_${index}" class="lbl">${inr(i.price)} each</div>
 
             <input
               type="number"
@@ -1295,13 +1341,13 @@ function bill(){
               data-a="qty" data-i="${index}" data-d="1">+</button>
           </div>
 
-          <b>${inr(i.qty*i.price)}</b>
+          <b id="cartLine_${index}">${inr(i.qty*i.price)}</b>
         </div>
       `).join('') : '<div class="empty">Your bill is empty. Search and add products.</div>'}
 
       <div class="row">
         <b>Total</b>
-        <span class="big">${inr(tot)}</span>
+        <span id="billTotal" class="big">${inr(tot)}</span>
       </div>
 
       ${fld('cn','Customer name (optional)','text','','autocomplete="off"')}
@@ -1652,7 +1698,6 @@ async function initCloud() {
           RT.users = Array.from(mapByUid.values());
           renderSearchMatches();
         } catch (e) {
-          // Fallback to live RT.users array already synced via onSnapshot
           renderSearchMatches();
         }
       };
