@@ -48,7 +48,10 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .qa{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.qa button{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 4px;color:var(--ink);font:500 13px inherit;font-family:inherit;min-height:70px;cursor:pointer}.qa b{display:block;font-size:20px;color:var(--or)}
 .bars{display:flex;gap:6px;align-items:flex-end;height:90px}.bars div{flex:1;text-align:center;font-size:10px;color:var(--mut)}.bars i{display:block;background:var(--or);border-radius:6px 6px 0 0;min-height:3px}
 .pills{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:8px 0;scrollbar-width:none}.pills::-webkit-scrollbar{display:none}.pills button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 14px;font:inherit;min-height:40px;cursor:pointer;white-space:nowrap;flex-shrink:0}.pills .on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.av-wrap{position:relative;display:inline-grid;place-items:center;width:42px;height:42px;flex-shrink:0}
 .av{width:42px;height:42px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-weight:600;color:var(--or);flex-shrink:0;font-size:14px}
+.online-dot{position:absolute;bottom:0;right:0;width:12px;height:12px;border-radius:50%;background:#25D366;border:2px solid var(--card);display:none}
+.online-dot.on{display:block}
 .chat-item{display:flex;align-items:center;gap:12px;width:100%}
 .chat-meta{flex:1;min-width:0}
 .chat-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -420,11 +423,27 @@ function normalizeState(raw){
 let S;
 try{S=normalizeState(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=seed()}
 
+// ---- real-time community bridge state ----
+const RT={
+  myUid:null,
+  users:[],
+  activePeer:null,
+  messages:[],
+  unsubUsers:null,
+  unsubPeer:null,
+  unsubMsgs:null,
+  searchTimer:null
+};
+
 const save = () => {
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
     localStorage.setItem("shoten_local_updated_at", String(Date.now()));
   } catch(e) {}
+
+  if (window.shotenSyncProfileName) {
+    window.shotenSyncProfileName(S.shop.name || "My Shop");
+  }
 
   const status = document.getElementById("syncStatus");
   if (!status) return;
@@ -532,7 +551,7 @@ findCust:n=>S.customers.find(c=>c.name.trim().toLowerCase()===n.trim().toLowerCa
 // ---- ui state ----
 let tab='home',sub=null,cart=[],pm='Cash',splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0},busy=false,openIds={},ask=[];
 let commTab='chats',commQuery='',chatWith=null,openGroupId=null;
-const IC={home:'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',book:'M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM9 8h6',more:'M5 12h.01M12 12h.01M19 12h.01'};
+const IC={home:'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',book:'M5 4h12a2 2 0 012 2v14H7a2 0 01-2-2zM9 8h6',more:'M5 12h.01M12 12h.01M19 12h.01'};
 const ico=n=>`<svg viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
 const toast=m=>{const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(toast.i);toast.i=setTimeout(()=>el.classList.remove('on'),2400)};
 const num=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:NaN};
@@ -541,6 +560,64 @@ function sel(id,label,opts,v){return `<label for="${id}">${label}</label><select
 function modal(title,body,okLabel,fn){const m=$('#modal');m.innerHTML=`<div role="dialog" aria-label="${esc(title)}"><h2 style="margin-bottom:6px">${esc(title)}</h2>${body}<div class="err" id="err"></div><div class="grid"><button type="button" class="btn sec" id="mx">${esc(t('Cancel'))}</button><button type="button" class="btn" id="mok">${esc(okLabel)}</button></div></div>`;m.classList.add('on');
  $('#mx').onclick=()=>m.classList.remove('on');$('#mok').onclick=()=>{const e=fn();if(e){$('#err').textContent=e;return}m.classList.remove('on');save();render()}}
 const v=id=>{const el=$('#'+id);return el?el.value:''};
+
+// ---- real-time chat helpers ----
+function renderSearchMatches(){
+  const box=$('#rtUserMatches');
+  if(!box)return;
+  const q=commQuery.trim().toLowerCase();
+  const candidates=(RT.users||[]).filter(u=>u.uid&&u.uid!==RT.myUid);
+  const list=q ? candidates.filter(u=>normName(u.username).includes(q)) : candidates.slice(0,8);
+
+  if(!navigator.onLine){
+    box.innerHTML='<div class="empty">Connect to internet to search logged-in Shoten users & live online status.</div>';
+    return;
+  }
+  if(!list.length){
+    box.innerHTML=q
+      ? '<div class="empty">No logged-in Shoten user matches "'+esc(commQuery.trim())+'".</div>'
+      : '<div class="empty">Type a username or shop name above to find logged-in people.</div>';
+    return;
+  }
+
+  box.innerHTML=list.map(u=>{
+    const online=!!u.isOnline;
+    return `<div class="row" data-a="openRtChat" data-uid="${esc(u.uid)}" data-name="${esc(u.username)}" style="cursor:pointer">
+      <div class="chat-item">
+        <div class="av-wrap">
+          <div class="av">${esc(initials(u.username))}</div>
+          <span class="online-dot ${online?'on':''}" title="${online?'Online':'Offline'}"></span>
+        </div>
+        <div class="chat-meta">
+          <div class="chat-top">
+            <b>${esc(u.username)}</b>
+            <span class="badge ${online?'':'w'}">${online?'Online':'Offline'}</span>
+          </div>
+          <div class="chat-sub">${online?'Tap to talk in real time':'Tap to open chat'}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderRtMessages(){
+  const canvas=$('#rtChatCanvas');
+  if(!canvas)return;
+  const msgs=RT.messages||[];
+  canvas.innerHTML=msgs.length
+    ? msgs.map(m=>`<div class="bub ${m.senderId===RT.myUid?'q':'a'}"><b>${esc(m.senderName||'User')}</b> <small style="opacity:.7">${m.createdAt?fmtT(m.createdAt):''}</small><div>${esc(m.text)}</div></div>`).join('')
+    : '<div class="empty">No messages yet. Say hello to '+esc(RT.activePeer?.username||'this user')+'.</div>';
+  canvas.scrollTop=canvas.scrollHeight;
+}
+
+function renderPeerPresence(){
+  const dot=$('#rtActiveDot');
+  const label=$('#rtActiveStatus');
+  if(!dot||!label||!RT.activePeer)return;
+  const online=!!RT.activePeer.isOnline;
+  dot.classList.toggle('on',online);
+  label.textContent=online?'Online now · Real-time chat':'Offline';
+}
 
 // ---- forms ----
 const F={
@@ -598,16 +675,14 @@ createGroup(){
 assignCategory(){
   const comm=S.community||(S.community=emptyCommunity());
   const options=[];
+  (RT.users||[]).forEach(u=>{
+    if(u.uid!==RT.myUid&&u.username&&!options.some(o=>normName(o[0])===normName(u.username)))options.push([u.username,u.username+' (Shoten User)']);
+  });
   S.suppliers.forEach(s=>{
     if(!options.some(o=>normName(o[0])===normName(s.name)))options.push([s.name,s.name+' (Supplier)']);
   });
   S.customers.forEach(c=>{
     if(!options.some(o=>normName(o[0])===normName(c.name)))options.push([c.name,c.name+' (Customer)']);
-  });
-  Object.keys(comm.directChats||{}).forEach(k=>{
-    const sample=(comm.directChats[k]||[]).find(m=>m.targetName);
-    const label=sample&&sample.targetName?sample.targetName:k;
-    if(!options.some(o=>normName(o[0])===normName(label)))options.push([label,label]);
   });
   modal(
     'Add to my private list',
@@ -651,35 +726,56 @@ sub(d){sub=d.s||null;render()},
 openCommTool(){tab='more';sub='comm';commTab='chats';chatWith=null;openGroupId=null;render()},
 commSwitch(d){
   commTab=d.ct;
-  if(commTab!=='chats')chatWith=null;
+  if(commTab!=='chats'){chatWith=null;RT.activePeer=null;RT.messages=[];if(RT.unsubPeer){RT.unsubPeer();RT.unsubPeer=null}if(RT.unsubMsgs){RT.unsubMsgs();RT.unsubMsgs=null}}
   if(commTab!=='groups')openGroupId=null;
   render();
 },
-openChat(d){
-  const shop=(d.shop||'').trim();
-  if(!shop)return toast('Type a shop name first');
-  if(normName(shop)===normName(S.shop.name))return toast('That is your own shop');
-  chatWith=shop;
+openRtChat(d){
+  const targetUid=(d.uid||'').trim();
+  const targetName=(d.name||'Shopkeeper').trim();
+  if(!targetUid)return toast('User ID missing');
+  if(targetUid===RT.myUid)return toast('That is your own account');
+  const existing=(RT.users||[]).find(u=>u.uid===targetUid);
+  RT.activePeer={uid:targetUid,username:existing?.username||targetName,isOnline:!!existing?.isOnline};
+  chatWith=RT.activePeer.username;
   commTab='chats';
+  if(window.shotenWatchPeer)window.shotenWatchPeer(targetUid);
   render();
 },
 openChatFromInput(){
   const inp=$('#commSearchInput');
   const q=(inp?inp.value:commQuery).trim();
-  if(!q)return toast('Type a shop name to chat');
-  act.openChat({shop:q});
+  if(!q)return toast('Type a username or name to search');
+  const matches=(RT.users||[]).filter(u=>u.uid!==RT.myUid&&normName(u.username).includes(q.toLowerCase()));
+  if(!matches.length)return toast('No logged-in user found with that name');
+  if(matches.length===1){
+    act.openRtChat({uid:matches[0].uid,name:matches[0].username});
+  }else{
+    renderSearchMatches();
+    toast(matches.length+' matching users found — tap one to chat');
+  }
 },
-closeChat(){chatWith=null;render()},
-sendDirectMsg(){
-  const comm=S.community||(S.community=emptyCommunity());
-  if(!chatWith)return toast('Select a shop to chat');
+closeChat(){
+  chatWith=null;
+  RT.activePeer=null;
+  RT.messages=[];
+  if(RT.unsubPeer){RT.unsubPeer();RT.unsubPeer=null}
+  if(RT.unsubMsgs){RT.unsubMsgs();RT.unsubMsgs=null}
+  render();
+},
+async sendDirectMsg(){
   const inp=$('#dmInput');
   const text=(inp?inp.value:'').trim();
+  if(!RT.activePeer)return toast('Select a user first');
   if(!text)return toast('Write a message first');
-  const k=normName(chatWith);
-  if(!Array.isArray(comm.directChats[k]))comm.directChats[k]=[];
-  comm.directChats[k].push({id:uid(),sender:S.shop.name||'My Shop',targetName:chatWith,text,t:Date.now()});
-  save();render();
+  if(!window.shotenSendRealMessage)return toast('Connect to internet to send real-time messages');
+  try{
+    await window.shotenSendRealMessage(RT.activePeer.uid,text);
+    if(inp)inp.value='';
+  }catch(e){
+    console.error(e);
+    toast('Could not send message');
+  }
 },
 openGroup(d){openGroupId=d.id;commTab='groups';render()},
 closeGroup(){openGroupId=null;render()},
@@ -853,7 +949,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.c==='price'){const p=num(t.value);if(!(p>=0)){toast('Enter a valid price');render();return}cart[+t.dataset.i].price=p;render()}});
 document.addEventListener('input',e=>{
   if(e.target.id==='srch')res(e.target.value);
-  if(e.target.id==='commSearchInput')commQuery=e.target.value;
+  if(e.target.id==='commSearchInput'){
+    commQuery=e.target.value;
+    clearTimeout(RT.searchTimer);
+    RT.searchTimer=setTimeout(()=>{
+      if(window.shotenSearchUsers)window.shotenSearchUsers(commQuery);
+      renderSearchMatches();
+    },120);
+  }
   if(e.target.dataset.split){
     splitVal[e.target.dataset.split]=num(e.target.value)||0;
     syncSplitInputsFromState();
@@ -949,22 +1052,6 @@ function commV(){
   const comm=S.community||(S.community=normalizeCommunity(S.community));
   const myShop=S.shop.name||'My Shop';
   const rk=rankInfo();
-  const q=commQuery.trim().toLowerCase();
-
-  const chatNames=Object.keys(comm.directChats||{}).map(k=>{
-    const list=comm.directChats[k]||[];
-    const last=list.find(m=>m.targetName);
-    return last&&last.targetName?last.targetName:k;
-  });
-
-  const knownShops=[
-    ...comm.directory.map(d=>d.shopName),
-    ...chatNames,
-    ...S.suppliers.map(s=>s.name),
-    ...S.customers.map(c=>c.name)
-  ].filter((name,idx,arr)=>name&&normName(name)!==normName(myShop)&&arr.findIndex(x=>normName(x)===normName(name))===idx);
-
-  const matched=q?knownShops.filter(name=>name.toLowerCase().includes(q)):knownShops;
   const totalGroupMembers=comm.groups.reduce((a,g)=>a+(g.memberNames||[]).length,0);
 
   const pills=[
@@ -977,28 +1064,28 @@ function commV(){
   let content='';
 
   if(commTab==='chats'){
-    if(chatWith){
-      const msgs=comm.directChats[normName(chatWith)]||[];
+    if(RT.activePeer){
+      const peer=RT.activePeer;
+      const online=!!peer.isOnline;
       content=`
-        <button type="button" class="btn sec sm" data-a="closeChat" style="margin-bottom:10px">‹ Back to Chats</button>
+        <button type="button" class="btn sec sm" data-a="closeChat" style="margin-bottom:10px">‹ Back to Search</button>
         <div class="card">
           <div class="row" style="padding-top:0">
             <div class="chat-item">
-              <div class="av">${esc(initials(chatWith))}</div>
+              <div class="av-wrap">
+                <div class="av">${esc(initials(peer.username))}</div>
+                <span id="rtActiveDot" class="online-dot ${online?'on':''}" title="${online?'Online':'Offline'}"></span>
+              </div>
               <div>
-                <h3 style="margin:0">${esc(chatWith)}</h3>
-                <div class="lbl">Direct shop chat · No invite needed</div>
+                <h3 style="margin:0">${esc(peer.username)}</h3>
+                <div id="rtActiveStatus" class="lbl">${online?'Online now · Real-time chat':'Offline'}</div>
               </div>
             </div>
-            ${bg('Direct')}
+            ${bg('Live')}
           </div>
-          <div class="chat-canvas">
-            ${msgs.length
-              ? msgs.map(m=>`<div class="bub ${normName(m.sender)===normName(myShop)?'q':'a'}"><b>${esc(m.sender)}</b> <small style="opacity:.7">${fmtT(m.t)}</small><div>${esc(m.text)}</div></div>`).join('')
-              : '<div class="empty">No messages yet. Say hello to '+esc(chatWith)+'.</div>'}
-          </div>
+          <div id="rtChatCanvas" class="chat-canvas"></div>
           <div class="compose-bar">
-            <input id="dmInput" placeholder="Message ${esc(chatWith)}..." autocomplete="off">
+            <input id="dmInput" placeholder="Message ${esc(peer.username)}..." autocomplete="off">
             <button type="button" class="btn sm" data-a="sendDirectMsg">Send</button>
           </div>
         </div>
@@ -1006,30 +1093,16 @@ function commV(){
     } else {
       content=`
         <div class="card">
-          <label for="commSearchInput" style="margin-top:0">Search or start a direct chat</label>
+          <label for="commSearchInput" style="margin-top:0">Find logged-in Shoten user</label>
           <div class="compose-bar" style="margin-top:4px">
-            <input id="commSearchInput" value="${esc(commQuery)}" placeholder="Search shop or type any shop name..." autocomplete="off">
-            <button type="button" class="btn sm" data-a="openChatFromInput">Chat</button>
+            <input id="commSearchInput" value="${esc(commQuery)}" placeholder="Type a username or shop name..." autocomplete="off">
+            <button type="button" class="btn sm" data-a="openChatFromInput">Find</button>
           </div>
+          <div class="lbl" style="margin-top:8px">Green dot = currently online on Shoten</div>
         </div>
         <div class="card">
-          <h3>Recent & nearby shops (${matched.length})</h3>
-          ${matched.length ? matched.map(shopName=>{
-            const thread=comm.directChats[normName(shopName)]||[];
-            const lastMsg=thread[thread.length-1];
-            return `<div class="row" data-a="openChat" data-shop="${esc(shopName)}" style="cursor:pointer">
-              <div class="chat-item">
-                <div class="av">${esc(initials(shopName))}</div>
-                <div class="chat-meta">
-                  <div class="chat-top">
-                    <b>${esc(shopName)}</b>
-                    <span class="lbl">${lastMsg?fmtD(lastMsg.t):'Direct'}</span>
-                  </div>
-                  <div class="chat-sub">${lastMsg?esc(lastMsg.text):'Tap to start chatting directly'}</div>
-                </div>
-              </div>
-            </div>`;
-          }).join('') : '<div class="empty">Type any shop name above and tap Chat to message them directly.</div>'}
+          <h3>Matching users</h3>
+          <div id="rtUserMatches"></div>
         </div>
       `;
     }
@@ -1123,16 +1196,23 @@ function commV(){
       return `<div class="card">
         <h3>${title} (${items.length})</h3>
         ${items.length
-          ? items.map(item=>`<div class="row">
-              <div class="chat-item">
-                <div class="av">${esc(initials(item.name))}</div>
-                <b>${esc(item.name)}</b>
-              </div>
-              <div style="display:flex;gap:6px">
-                <button type="button" class="btn sm" data-a="openChat" data-shop="${esc(item.name)}">Chat</button>
-                <button type="button" class="btn sec sm" data-a="removeFromCat" data-cat="${key}" data-name="${esc(item.name)}">Remove</button>
-              </div>
-            </div>`).join('')
+          ? items.map(item=>{
+              const matchedUser=(RT.users||[]).find(u=>normName(u.username)===normName(item.name));
+              const online=!!(matchedUser&&matchedUser.isOnline);
+              return `<div class="row">
+                <div class="chat-item">
+                  <div class="av-wrap">
+                    <div class="av">${esc(initials(item.name))}</div>
+                    <span class="online-dot ${online?'on':''}" title="${online?'Online':'Offline'}"></span>
+                  </div>
+                  <b>${esc(item.name)}</b>
+                </div>
+                <div style="display:flex;gap:6px">
+                  ${matchedUser?`<button type="button" class="btn sm" data-a="openRtChat" data-uid="${esc(matchedUser.uid)}" data-name="${esc(matchedUser.username)}">Chat</button>`:''}
+                  <button type="button" class="btn sec sm" data-a="removeFromCat" data-cat="${key}" data-name="${esc(item.name)}">Remove</button>
+                </div>
+              </div>`;
+            }).join('')
           : '<div class="empty">No one placed in '+title+' yet.</div>'}
       </div>`;
     };
@@ -1338,6 +1418,14 @@ function render(){
   $('#app').innerHTML={home,bill,stock,khata,more}[tab]();
   $('#nav').innerHTML=[['home','Home'],['bill','Bill'],['box','Stock','stock'],['book','Khata','khata'],['more','More']].map(n=>{const t=n[2]||n[0];return `<button type="button" class="${tab===t?'on':''}" data-a="tab" data-t="${t}" aria-label="${n[1]}">${ico(n[0])}${n[1]}</button>`}).join('');
   if(tab==='bill')res();
+  if(tab==='more'&&sub==='comm'&&commTab==='chats'){
+    if(RT.activePeer){
+      renderPeerPresence();
+      renderRtMessages();
+    }else{
+      renderSearchMatches();
+    }
+  }
   translatePage();
 }
 
@@ -1378,7 +1466,7 @@ if (localStorage.getItem("shoten_offline_access") === "yes") {
 }
 </script>
 
-<!-- Firebase login protection (Offline-Safe) -->
+<!-- Firebase login protection + Real-Time Community (Offline-Safe) -->
 <script type="module">
 const firebaseConfig = {
   apiKey: "AIzaSyD_XAHQG-Pp4cNsMf1Edj00DwOMDOW_Nps",
@@ -1391,6 +1479,7 @@ const firebaseConfig = {
 };
 
 let onlineListenerBound = false;
+let presenceBound = false;
 
 async function initCloud() {
   const status = document.getElementById("syncStatus");
@@ -1411,7 +1500,11 @@ async function initCloud() {
   try {
     const [
       { initializeApp },
-      { getFirestore, doc, getDoc, setDoc },
+      {
+        getFirestore, doc, getDoc, setDoc, updateDoc,
+        collection, query, where, getDocs, addDoc,
+        orderBy, onSnapshot, serverTimestamp
+      },
       { getAuth, onAuthStateChanged, signOut }
     ] = await Promise.all([
       import("https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js"),
@@ -1423,7 +1516,27 @@ async function initCloud() {
     const auth = getAuth(app);
     const db = getFirestore(app);
 
+    const setPresence = async (user, isOnline) => {
+      if (!user) return;
+      const currentData = window.shotenGetData ? window.shotenGetData() : null;
+      const username = (currentData?.shop?.name && currentData.shop.name.trim() !== "My Shop")
+        ? currentData.shop.name.trim()
+        : (user.displayName || (user.email ? user.email.split("@")[0] : "Shoten User"));
+      const userDocRef = doc(db, "users", user.uid);
+      await setDoc(userDocRef, {
+        uid: user.uid,
+        username,
+        searchName: username.toLowerCase(),
+        isOnline: !!isOnline,
+        lastSeen: serverTimestamp()
+      }, { merge: true });
+    };
+
     window.shotenLogout = async function() {
+      const currentUser = auth.currentUser;
+      if (currentUser) {
+        try { await setPresence(currentUser, false); } catch (e) {}
+      }
       localStorage.removeItem("shoten_offline_access");
       try {
         await signOut(auth);
@@ -1446,8 +1559,155 @@ async function initCloud() {
         return;
       }
 
+      RT.myUid = user.uid;
       localStorage.setItem("shoten_offline_access", "yes");
       document.body.style.visibility = "visible";
+
+      try {
+        await setPresence(user, true);
+      } catch (e) {
+        console.warn("Presence update failed:", e);
+      }
+
+      if (!presenceBound) {
+        presenceBound = true;
+        document.addEventListener("visibilitychange", () => {
+          if (!auth.currentUser || !navigator.onLine) return;
+          setPresence(auth.currentUser, document.visibilityState === "visible").catch(() => {});
+        });
+        window.addEventListener("beforeunload", () => {
+          if (!auth.currentUser || !navigator.onLine) return;
+          updateDoc(doc(db, "users", auth.currentUser.uid), {
+            isOnline: false,
+            lastSeen: serverTimestamp()
+          }).catch(() => {});
+        });
+      }
+
+      window.shotenSyncProfileName = async (newName) => {
+        if (!auth.currentUser || !navigator.onLine) return;
+        const clean = (newName || "").trim() || "Shoten User";
+        try {
+          await setDoc(doc(db, "users", auth.currentUser.uid), {
+            uid: auth.currentUser.uid,
+            username: clean,
+            searchName: clean.toLowerCase(),
+            isOnline: document.visibilityState === "visible",
+            lastSeen: serverTimestamp()
+          }, { merge: true });
+        } catch (e) {}
+      };
+
+      // Live directory of logged-in Shoten users for instant search & green dots
+      if (RT.unsubUsers) RT.unsubUsers();
+      RT.unsubUsers = onSnapshot(collection(db, "users"), (snap) => {
+        const list = [];
+        snap.forEach((d) => {
+          const val = d.data() || {};
+          if (val.uid || d.id) {
+            list.push({
+              uid: val.uid || d.id,
+              username: val.username || "Shoten User",
+              searchName: (val.searchName || val.username || "").toLowerCase(),
+              isOnline: !!val.isOnline
+            });
+          }
+        });
+        RT.users = list;
+        if (RT.activePeer) {
+          const fresh = list.find((u) => u.uid === RT.activePeer.uid);
+          if (fresh) {
+            RT.activePeer.isOnline = !!fresh.isOnline;
+            RT.activePeer.username = fresh.username;
+            renderPeerPresence();
+          }
+        }
+        renderSearchMatches();
+      }, (err) => {
+        console.warn("Users listener error:", err);
+      });
+
+      // Prefix search helper for similar usernames
+      window.shotenSearchUsers = async (rawQuery) => {
+        const qText = (rawQuery || "").trim().toLowerCase();
+        if (!qText) return;
+        try {
+          const qRef = query(
+            collection(db, "users"),
+            where("searchName", ">=", qText),
+            where("searchName", "<=", qText + "\uf8ff")
+          );
+          const snap = await getDocs(qRef);
+          const mapByUid = new Map((RT.users || []).map((u) => [u.uid, u]));
+          snap.forEach((docSnap) => {
+            const d = docSnap.data() || {};
+            const id = d.uid || docSnap.id;
+            mapByUid.set(id, {
+              uid: id,
+              username: d.username || "Shoten User",
+              searchName: (d.searchName || d.username || "").toLowerCase(),
+              isOnline: !!d.isOnline
+            });
+          });
+          RT.users = Array.from(mapByUid.values());
+          renderSearchMatches();
+        } catch (e) {
+          // Fallback to live RT.users array already synced via onSnapshot
+          renderSearchMatches();
+        }
+      };
+
+      // Watch selected user's green dot + real-time 1-on-1 messages
+      window.shotenWatchPeer = (targetUid) => {
+        if (RT.unsubPeer) { RT.unsubPeer(); RT.unsubPeer = null; }
+        if (RT.unsubMsgs) { RT.unsubMsgs(); RT.unsubMsgs = null; }
+
+        RT.unsubPeer = onSnapshot(doc(db, "users", targetUid), (snap) => {
+          if (snap.exists() && RT.activePeer && RT.activePeer.uid === targetUid) {
+            const data = snap.data() || {};
+            RT.activePeer.isOnline = !!data.isOnline;
+            if (data.username) RT.activePeer.username = data.username;
+            renderPeerPresence();
+          }
+        });
+
+        const chatId = [user.uid, targetUid].sort().join("_");
+        const msgQuery = query(
+          collection(db, "communityChats", chatId, "messages"),
+          orderBy("createdAtMs", "asc")
+        );
+
+        RT.unsubMsgs = onSnapshot(msgQuery, (snap) => {
+          RT.messages = snap.docs.map((mDoc) => {
+            const m = mDoc.data() || {};
+            return {
+              id: mDoc.id,
+              senderId: m.senderId || "",
+              senderName: m.senderName || "User",
+              text: m.text || "",
+              createdAt: m.createdAtMs || Date.now()
+            };
+          });
+          renderRtMessages();
+        });
+      };
+
+      window.shotenSendRealMessage = async (targetUid, text) => {
+        const cleanText = (text || "").trim();
+        if (!cleanText || !targetUid) return;
+        const chatId = [user.uid, targetUid].sort().join("_");
+        const currentData = window.shotenGetData ? window.shotenGetData() : null;
+        const senderName = (currentData?.shop?.name && currentData.shop.name.trim() !== "My Shop")
+          ? currentData.shop.name.trim()
+          : (user.displayName || (user.email ? user.email.split("@")[0] : "Shoten User"));
+        await addDoc(collection(db, "communityChats", chatId, "messages"), {
+          senderId: user.uid,
+          senderName,
+          text: cleanText,
+          createdAtMs: Date.now(),
+          createdAt: serverTimestamp()
+        });
+      };
 
       window.shotenSaveProfileLanguage = async (lang) => {
         try {
