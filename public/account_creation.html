@@ -328,26 +328,23 @@
     .mcq-grid, .lang-grid{ grid-template-columns: 1fr; }
   }
   .password-summary{
-  display:flex;
-  align-items:center;
-  gap:10px;
-}
-
-.password-summary span{
-  margin-right:auto;
-}
-
-.password-summary b{
-  font-weight:700;
-}
-
-.eye-btn{
-  border:none;
-  background:transparent;
-  padding:4px;
-  font-size:20px;
-  cursor:pointer;
-}
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .password-summary span{
+    margin-right:auto;
+  }
+  .password-summary b{
+    font-weight:700;
+  }
+  .eye-btn{
+    border:none;
+    background:transparent;
+    padding:4px;
+    font-size:20px;
+    cursor:pointer;
+  }
 </style>
 </head>
 <body>
@@ -415,8 +412,8 @@
   import { getFirestore, doc, setDoc, serverTimestamp } from
   "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
-  // Change this if your main dashboard file has a different name or path (e.g., '/dashboard.html' or 'home.html')
-  const DASHBOARD_URL = 'dashboard.html';
+  // Main dashboard filename
+  const DASHBOARD_URL = 'shoten.html';
 
   // Your web app's Firebase configuration
   const firebaseConfig = {
@@ -597,7 +594,7 @@
           <input type="email" id="email" placeholder="you@example.com" value="${state.email}">
         </div>
         <div class="btn-row">
-          <button class="btn-primary" onclick="saveStep1()">Continue</button>
+          <button type="button" class="btn-primary" onclick="saveStep1()">Continue</button>
         </div>
       `;
     }
@@ -615,8 +612,8 @@
           <input type="text" id="shopLocation" placeholder="Area, city" value="${state.shopLocation}">
         </div>
         <div class="btn-row">
-          <button class="btn-ghost" onclick="goBack()">Back</button>
-          <button class="btn-primary" onclick="saveStep2()">Continue</button>
+          <button type="button" class="btn-ghost" onclick="goBack()">Back</button>
+          <button type="button" class="btn-primary" onclick="saveStep2()">Continue</button>
         </div>
       `;
     }
@@ -638,8 +635,8 @@
           <input type="text" id="otherBusiness" placeholder="e.g. Handmade candles, pet supplies..." value="${state.otherBusiness}">
         </div>` : ''}
         <div class="btn-row">
-          <button class="btn-ghost" onclick="goBack()">Back</button>
-          <button class="btn-primary" id="step3next" onclick="saveStep3()">Continue</button>
+          <button type="button" class="btn-ghost" onclick="goBack()">Back</button>
+          <button type="button" class="btn-primary" id="step3next" onclick="saveStep3()">Continue</button>
         </div>
       `;
       document.querySelectorAll('.mcq-opt').forEach(btn=>{
@@ -662,8 +659,8 @@
             </button>`).join('')}
         </div>
         <div class="btn-row">
-          <button class="btn-ghost" onclick="goBack()">Back</button>
-          <button class="btn-primary" onclick="saveStep4()">Continue</button>
+          <button type="button" class="btn-ghost" onclick="goBack()">Back</button>
+          <button type="button" class="btn-primary" onclick="saveStep4()">Continue</button>
         </div>
       `;
       document.querySelectorAll('#langGrid .mcq-opt').forEach(btn=>{
@@ -702,8 +699,8 @@
         </div>
 
         <div class="btn-row">
-          <button class="btn-ghost" onclick="goBack()" ${isSaving ? 'disabled' : ''}>Back</button>
-          <button class="btn-primary" onclick="saveStep5()" ${isSaving ? 'disabled' : ''}>
+          <button type="button" class="btn-ghost" onclick="goBack()" ${isSaving ? 'disabled' : ''}>Back</button>
+          <button type="button" class="btn-primary" onclick="saveStep5()" ${isSaving ? 'disabled' : ''}>
             ${isSaving ? 'Creating account...' : t('finish')}
           </button>
         </div>
@@ -728,7 +725,7 @@
             <div><span>Assistant name</span><b>${state.partnerName||'—'}</b></div>
           </div>
           <div class="btn-row">
-            <button class="btn-ghost" onclick="restart()">Start over</button>
+            <button type="button" class="btn-ghost" onclick="restart()">Start over</button>
             <button type="button" class="btn-primary" onclick="goToDashboard()">Go to dashboard</button>
           </div>
         </div>
