@@ -573,10 +573,12 @@ function renderSearchMatches(){
     box.innerHTML='<div class="empty">Connect to internet to search logged-in Shoten users & live online status.</div>';
     return;
   }
+  if(!candidates.length){
+    box.innerHTML='<div class="empty">No other Shoten user has come online yet. Log in with a second account on another device to test chat.</div>';
+    return;
+  }
   if(!list.length){
-    box.innerHTML=q
-      ? '<div class="empty">No logged-in Shoten user matches "'+esc(commQuery.trim())+'".</div>'
-      : '<div class="empty">Type a username or shop name above to find logged-in people.</div>';
+    box.innerHTML='<div class="empty">No user matches "'+esc(commQuery.trim())+'". Available: '+candidates.slice(0,5).map(u=>esc(u.username)).join(', ')+'</div>';
     return;
   }
 
@@ -754,12 +756,13 @@ openRtChat(d){
   if(window.shotenWatchPeer)window.shotenWatchPeer(targetUid);
   render();
 },
-openChatFromInput(){
+async openChatFromInput(){
   const inp=$('#commSearchInput');
   const q=(inp?inp.value:commQuery).trim();
   if(!q)return toast('Type a username or name to search');
+  if(window.shotenSearchUsers)await window.shotenSearchUsers(q);
   const matches=(RT.users||[]).filter(u=>u.uid!==RT.myUid&&normName(u.username).includes(q.toLowerCase()));
-  if(!matches.length)return toast('No logged-in user found with that name');
+  if(!matches.length)return toast('No other logged-in user found with that name');
   if(matches.length===1){
     act.openRtChat({uid:matches[0].uid,name:matches[0].username});
   }else{
@@ -1565,8 +1568,9 @@ async function initCloud() {
     const setPresence = async (user, isOnline) => {
       if (!user) return;
       const currentData = window.shotenGetData ? window.shotenGetData() : null;
-      const username = (currentData?.shop?.name && currentData.shop.name.trim() !== "My Shop")
-        ? currentData.shop.name.trim()
+      const shopName = currentData?.shop?.name && currentData.shop.name.trim();
+      const username = (shopName && shopName !== "My Shop")
+        ? shopName
         : (user.displayName || (user.email ? user.email.split("@")[0] : "Shoten User"));
       const userDocRef = doc(db, "users", user.uid);
       await setDoc(userDocRef, {
@@ -1793,6 +1797,7 @@ async function initCloud() {
               window.shotenApplyCloudData(cloudData);
               localStorage.setItem(KEY, JSON.stringify(cloudData));
               localStorage.setItem("shoten_local_updated_at", String(cloudTime));
+              await setPresence(user, true);
             }
           }
         } else {
