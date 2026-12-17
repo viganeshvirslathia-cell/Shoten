@@ -22,7 +22,9 @@ h1,h2,h3,.big{font-family:Fraunces,Georgia,serif;margin:0}
 header{background:var(--hd);color:var(--hdt);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
 header h1{font-size:22px}header small{opacity:.7;display:block;font-size:11px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--hd);z-index:10}
-.tg{width:44px;height:44px;border-radius:50%;border:1px solid #F7E7CF55;background:transparent;color:var(--hdt);cursor:pointer;display:grid;place-items:center;padding:0}.tg:active{transform:scale(.92)}.tg svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tg{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid #F7E7CF55;background:transparent;color:var(--hdt);cursor:pointer;display:grid;place-items:center;padding:0}.tg:active{transform:scale(.92)}.tg svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hdr-badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--or);color:#fff;font-size:11px;font-weight:700;display:none;place-items:center;line-height:1;border:2px solid var(--hd)}
+.hdr-badge.on{display:grid}
 main{max-width:760px;margin:0 auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{margin:0}
@@ -72,6 +74,7 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .bub{padding:10px 14px;border-radius:14px;margin:6px 0;max-width:88%}.q{background:var(--or);color:#fff;margin-left:auto}.a{background:var(--card);border:1px solid var(--line)}
 .bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
 .chat-scroll{max-height:260px;overflow:auto;padding:4px 0}
+.admin-log-item{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mut);padding:6px 8px;background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:6px}
 
 /* Group member long-press / context menu */
 .member-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;border-radius:8px;padding:10px 6px}
@@ -87,14 +90,30 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .ban-notice{font-size:12px;color:var(--rust);background:#b23a2618;border:1px solid #b23a2644;border-radius:10px;padding:8px 10px;margin-top:8px}
 @media(min-width:700px){.qa{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
-<header><div><h1 id="hn"></h1>
-<small data-i18n="checking_connection" id="syncStatus" style="display:block;margin-top:5px;color:#DD5F2C">
-  Checking connection...
-</small></div><div style="display:flex;align-items:center;gap:12px"><div style="text-align:right"><small>Cash in hand</small><b id="hc"></b></div><button id="tg" class="tg" data-a="theme" type="button"></button><button id="installBtn" class="tg" type="button" aria-label="Download app" title="Download App"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></button>
-</div></header>
+<header>
+  <div>
+    <h1 id="hn"></h1>
+    <small data-i18n="checking_connection" id="syncStatus" style="display:block;margin-top:5px;color:#DD5F2C">
+      Checking connection...
+    </small>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div style="text-align:right"><small>Cash in hand</small><b id="hc"></b></div>
+    <button id="inboxBtn" class="tg" data-a="openInbox" type="button" aria-label="Messages and invites" title="Messages & Invites">
+      <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span id="inboxBadge" class="hdr-badge">0</span>
+    </button>
+    <button id="tg" class="tg" data-a="theme" type="button"></button>
+    <button id="installBtn" class="tg" type="button" aria-label="Download app" title="Download App">
+      <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+    </button>
+  </div>
+</header>
 <main id="app"></main>
 <nav id="nav"></nav><div id="modal"></div><div id="ctxLayer"></div><div id="toast" role="status"></div>
 <script>
+const ADMIN_LOG_TTL_MS = 45 * 60 * 1000; // 45 minutes auto-expiry for admin invite/remove logs
+
 const LANGUAGES = {
   en: "English",
   hi: "हिंदी (Hindi)",
@@ -357,6 +376,11 @@ const initials=n=>(String(n||'S').trim().split(/\s+/).slice(0,2).map(w=>w[0]).jo
 const ACC={Cash:'cash',UPI:'upi',Card:'bank',Bank:'bank'};
 const normName=name=>String(name||'').trim().toLowerCase();
 
+function activeAdminLogs(grp){
+  const now=Date.now();
+  return (Array.isArray(grp.adminLogs)?grp.adminLogs:[]).filter(l=>l&&l.t&&(now-l.t)<ADMIN_LOG_TTL_MS);
+}
+
 function emptyCommunity(){
   return {
     directory:[],
@@ -374,6 +398,8 @@ function emptyCommunity(){
 function normalizeGroup(g){
   return {
     ...g,
+    adminUid:g.adminUid||null,
+    memberUids:Array.isArray(g.memberUids)?g.memberUids:[],
     memberNames:Array.isArray(g.memberNames)?g.memberNames:(Array.isArray(g.memberHandles)?g.memberHandles:[]),
     coAdmins:Array.isArray(g.coAdmins)?g.coAdmins:[],
     reports:(g.reports&&typeof g.reports==='object')?g.reports:{},
@@ -381,6 +407,7 @@ function normalizeGroup(g){
     tempBanUntil:(g.tempBanUntil&&typeof g.tempBanUntil==='object')?g.tempBanUntil:{},
     permBanned:Array.isArray(g.permBanned)?g.permBanned:[],
     invites:Array.isArray(g.invites)?g.invites:[],
+    adminLogs:Array.isArray(g.adminLogs)?g.adminLogs:[],
     messages:Array.isArray(g.messages)?g.messages:[]
   };
 }
@@ -453,11 +480,34 @@ const RT={
   users:[],
   activePeer:null,
   messages:[],
+  sharedGroups:[],
+  groupMessages:[],
+  incomingInvites:[],
   unsubUsers:null,
   unsubPeer:null,
   unsubMsgs:null,
+  unsubGroups:null,
+  unsubGroupMsgs:null,
+  unsubInvites:null,
   searchTimer:null
 };
+
+function getDisplayName(){
+  const n=(S.shop&&S.shop.name||'').trim();
+  return n && n!=='My Shop' ? n : (n||'Shoten User');
+}
+
+function updateInboxBadge(){
+  const badge=$('#inboxBadge');
+  if(!badge)return;
+  const count=(RT.incomingInvites||[]).filter(i=>i.status==='pending').length;
+  if(count>0){
+    badge.textContent=count>9?'9+':String(count);
+    badge.classList.add('on');
+  }else{
+    badge.classList.remove('on');
+  }
+}
 
 const save = () => {
   try {
@@ -540,6 +590,13 @@ const saleSplits=s=>{
 };
 const saleUdhaarAmt=s=>saleSplits(s).udhaar;
 const salePaidAmt=s=>{const sp=saleSplits(s);return sp.cash+sp.upi+sp.card+sp.bank};
+const allGroups=()=>{
+  const local=(S.community&&Array.isArray(S.community.groups))?S.community.groups:[];
+  const map=new Map();
+  local.forEach(g=>map.set(g.id,normalizeGroup(g)));
+  (RT.sharedGroups||[]).forEach(g=>map.set(g.id,normalizeGroup(g)));
+  return Array.from(map.values());
+};
 const L={
 custBal:c=>(+c.open||0)+S.sales.filter(s=>s.cid===c.id).reduce((a,s)=>a+saleUdhaarAmt(s),0)-S.cpay.filter(p=>p.cid===c.id).reduce((a,p)=>a+(+p.amt||0),0),
 supBal:s=>(+s.open||0)+S.purchases.filter(p=>p.sid===s.id).reduce((a,p)=>a+(+p.total||0)-(+p.paid||0),0)-S.spay.filter(p=>p.sid===s.id).reduce((a,p)=>a+(+p.amt||0),0),
@@ -562,7 +619,8 @@ owed:()=>S.customers.map(c=>[c,L.custBal(c)]).filter(x=>x[1]>0).sort((a,b)=>b[1]
 payable:()=>S.suppliers.reduce((a,s)=>a+Math.max(0,L.supBal(s)),0),
 points:()=>{
   const comm=S.community||emptyCommunity();
-  const groupMembers=comm.groups.reduce((a,g)=>a+(g.memberNames||[]).length,0);
+  const grps=allGroups();
+  const groupMembers=grps.reduce((a,g)=>a+(g.memberNames||[]).length,0);
   const penalty=+comm.reportPenalty||0;
   return Math.max(0,
     S.sales.length*10
@@ -570,7 +628,7 @@ points:()=>{
     +S.customers.length*2
     +S.suppliers.length*2
     +groupMembers*5
-    +comm.groups.length*8
+    +grps.length*8
     -penalty
   );
 },
@@ -579,7 +637,7 @@ findCust:n=>S.customers.find(c=>c.name.trim().toLowerCase()===n.trim().toLowerCa
 // ---- ui state ----
 let tab='home',sub=null,cart=[],pm='Cash',splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0},busy=false,openIds={},ask=[];
 let commTab='chats',commQuery='',chatWith=null,openGroupId=null,removeMemberMode=false;
-const IC={home:'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',book:'M5 4h12a2 2 0 012 2v14H7a2 0 01-2-2zM9 8h6',more:'M5 12h.01M12 12h.01M19 12h.01'};
+const IC={home:'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',book:'M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM9 8h6',more:'M5 12h.01M12 12h.01M19 12h.01'};
 const ico=n=>`<svg viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
 const toast=m=>{const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(toast.i);toast.i=setTimeout(()=>el.classList.remove('on'),2400)};
 const num=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:NaN};
@@ -591,6 +649,7 @@ const v=id=>{const el=$('#'+id);return el?el.value:''};
 
 // ---- group moderation helpers ----
 function isGroupMainAdmin(grp,name){
+  if(grp.adminUid && RT.myUid && normName(name)===normName(getDisplayName())) return grp.adminUid===RT.myUid;
   return normName(grp.adminShop)===normName(name);
 }
 function isGroupCoAdmin(grp,name){
@@ -623,10 +682,9 @@ function closeCtxMenu(){
   if(layer)layer.innerHTML='';
 }
 function openMemberCtxMenu(memberName,x,y){
-  const comm=S.community||(S.community=emptyCommunity());
-  const grp=comm.groups.find(g=>g.id===openGroupId);
+  const grp=allGroups().find(g=>g.id===openGroupId);
   if(!grp)return;
-  const myShop=S.shop.name||'My Shop';
+  const myShop=getDisplayName();
   const amAdmin=isGroupAdminOrCo(grp,myShop);
   const targetIsSelf=normName(memberName)===normName(myShop);
   const targetIsMain=isGroupMainAdmin(grp,memberName);
@@ -736,6 +794,23 @@ function renderRtMessages(){
   canvas.scrollTop=canvas.scrollHeight;
 }
 
+function renderGroupMessages(){
+  const canvas=$('#grpChatCanvas');
+  if(!canvas)return;
+  const grp=allGroups().find(g=>g.id===openGroupId);
+  const myShop=getDisplayName();
+  const msgs=(RT.groupMessages && RT.groupMessages.length) ? RT.groupMessages : (grp&&Array.isArray(grp.messages)?grp.messages:[]);
+  canvas.innerHTML=msgs.length
+    ? msgs.map(m=>{
+        const isMe=(RT.myUid && m.senderId) ? m.senderId===RT.myUid : normName(m.shopName||m.senderName)===normName(myShop);
+        const sender=m.senderName||m.shopName||'User';
+        const ts=m.createdAtMs||m.t||Date.now();
+        return `<div class="bub ${isMe?'q':'a'}"><b>${esc(sender)}</b> <small style="opacity:.7">${fmtT(ts)}</small><div>${esc(m.text)}</div></div>`;
+      }).join('')
+    : '<div class="empty">No messages in this group yet.</div>';
+  canvas.scrollTop=canvas.scrollHeight;
+}
+
 function renderPeerPresence(){
   const dot=$('#rtActiveDot');
   const label=$('#rtActiveStatus');
@@ -780,22 +855,29 @@ purchase(){if(!S.suppliers.length||!S.products.length){toast('Add a supplier and
  $('#st').onchange=e=>$('#pa').style.display=e.target.value==='part'?'block':'none'},
 createGroup(){
   const comm=S.community||(S.community=emptyCommunity());
-  const myShop=S.shop.name||'My Shop';
-  modal('Create group',fld('gn','Group name')+'<p class="lbl" style="margin-top:8px">You will be the Admin. Invites and group members live inside this group.</p>','Create',()=>{
+  const myShop=getDisplayName();
+  modal('Create group',fld('gn','Group name')+'<p class="lbl" style="margin-top:8px">You will be the Admin. Invited users receive requests in their top-bar inbox.</p>','Create',()=>{
     const gn=v('gn').trim();
     if(!gn)return'Enter a group name.';
     const newGrp=normalizeGroup({
       id:uid(),
       name:gn,
+      adminUid:RT.myUid||null,
       adminShop:myShop,
+      memberUids:RT.myUid?[RT.myUid]:[],
       memberNames:[myShop],
       invites:[],
+      adminLogs:[{id:uid(),text:'Group "'+gn+'" created by '+myShop,t:Date.now()}],
       messages:[]
     });
     comm.groups.push(newGrp);
+    if(window.shotenCreateSharedGroup){
+      window.shotenCreateSharedGroup(newGrp).catch(()=>{});
+    }
     commTab='groups';
     openGroupId=newGrp.id;
     removeMemberMode=false;
+    if(window.shotenWatchGroupMsgs)window.shotenWatchGroupMsgs(newGrp.id);
     toast('Group created');
   });
 },
@@ -863,12 +945,76 @@ const act={
 tab(d){tab=d.t;sub=d.s||null;render()},f(d){F[d.n](d.id)},
 sub(d){sub=d.s||null;render()},
 openCommTool(){tab='more';sub='comm';commTab='chats';chatWith=null;openGroupId=null;removeMemberMode=false;render()},
+openInbox(){
+  const pending=(RT.incomingInvites||[]).filter(i=>i.status==='pending');
+  const peers=(RT.users||[]).filter(u=>u.uid&&u.uid!==RT.myUid).slice(0,5);
+  const invHtml=pending.length
+    ? pending.map(inv=>`<div class="row">
+        <div>
+          <b>${esc(inv.groupName||'Group')}</b>
+          <div class="lbl">Invited by ${esc(inv.fromName||'Admin')}</div>
+        </div>
+        <button type="button" class="btn sm" data-a="acceptIncomingInvite" data-id="${esc(inv.id)}">Accept</button>
+      </div>`).join('')
+    : '<div class="empty" style="padding:12px 0">No pending group invites right now.</div>';
+  const dmHtml=peers.length
+    ? peers.map(u=>`<div class="row" data-a="openRtChatFromInbox" data-uid="${esc(u.uid)}" data-name="${esc(u.username)}" style="cursor:pointer">
+        <div class="chat-item">
+          <div class="av-wrap" style="width:36px;height:36px">
+            <div class="av" style="width:36px;height:36px;font-size:12px">${esc(initials(u.username))}</div>
+            <span class="online-dot ${u.isOnline?'on':''}"></span>
+          </div>
+          <div class="chat-meta">
+            <b>${esc(u.username)}</b>
+            <div class="chat-sub">${u.isOnline?'Online now':'Tap to message'}</div>
+          </div>
+        </div>
+        <span class="badge ${u.isOnline?'':'w'}">${u.isOnline?'Live':'Chat'}</span>
+      </div>`).join('')
+    : '<div class="empty" style="padding:12px 0">No other users online yet.</div>';
+  modal(
+    'Messages & Invites',
+    `<div class="split-box" style="margin-top:4px">
+       <b>Group Invites (${pending.length})</b>
+       ${invHtml}
+     </div>
+     <div class="split-box">
+       <b>Direct Messages</b>
+       ${dmHtml}
+     </div>`,
+    'Open Community',
+    ()=>{
+      tab='more';sub='comm';commTab='chats';
+    }
+  );
+},
+openRtChatFromInbox(d){
+  $('#modal').classList.remove('on');
+  tab='more';sub='comm';commTab='chats';
+  act.openRtChat(d);
+},
+async acceptIncomingInvite(d){
+  const inv=(RT.incomingInvites||[]).find(i=>i.id===d.id);
+  if(!inv)return toast('Invite not found');
+  if(!window.shotenAcceptSharedInvite)return toast('Connect to internet to accept invite');
+  try{
+    await window.shotenAcceptSharedInvite(inv);
+    $('#modal').classList.remove('on');
+    tab='more';sub='comm';commTab='groups';openGroupId=inv.groupId;
+    if(window.shotenWatchGroupMsgs)window.shotenWatchGroupMsgs(inv.groupId);
+    render();
+    toast('Joined '+inv.groupName+'!');
+  }catch(e){
+    console.error(e);
+    toast('Could not accept invite');
+  }
+},
 commSwitch(d){
   commTab=d.ct;
   removeMemberMode=false;
   closeCtxMenu();
   if(commTab!=='chats'){chatWith=null;RT.activePeer=null;RT.messages=[];if(RT.unsubPeer){RT.unsubPeer();RT.unsubPeer=null}if(RT.unsubMsgs){RT.unsubMsgs();RT.unsubMsgs=null}}
-  if(commTab!=='groups')openGroupId=null;
+  if(commTab!=='groups'){openGroupId=null;RT.groupMessages=[];if(RT.unsubGroupMsgs){RT.unsubGroupMsgs();RT.unsubGroupMsgs=null}}
   render();
 },
 openRtChat(d){
@@ -919,24 +1065,50 @@ async sendDirectMsg(){
     toast('Could not send message');
   }
 },
-openGroup(d){openGroupId=d.id;commTab='groups';removeMemberMode=false;closeCtxMenu();render()},
-closeGroup(){openGroupId=null;removeMemberMode=false;closeCtxMenu();render()},
+openGroup(d){
+  openGroupId=d.id;commTab='groups';removeMemberMode=false;closeCtxMenu();
+  if(window.shotenWatchGroupMsgs)window.shotenWatchGroupMsgs(d.id);
+  render();
+},
+closeGroup(){
+  openGroupId=null;removeMemberMode=false;closeCtxMenu();
+  RT.groupMessages=[];
+  if(RT.unsubGroupMsgs){RT.unsubGroupMsgs();RT.unsubGroupMsgs=null}
+  render();
+},
 closeCtx(){closeCtxMenu()},
 toggleRemoveMember(){removeMemberMode=!removeMemberMode;render()},
-sendGroupInvite(){
-  const comm=S.community||(S.community=emptyCommunity());
-  const grp=comm.groups.find(g=>g.id===openGroupId);
+async sendGroupInvite(){
+  const grp=allGroups().find(g=>g.id===openGroupId);
   if(!grp)return toast('Create or open a group first');
-  if(!isGroupAdminOrCo(grp,S.shop.name||'My Shop'))return toast('Only the group Admin can send invites');
+  const myShop=getDisplayName();
+  if(!isGroupAdminOrCo(grp,myShop))return toast('Only the group Admin can send invites');
   const inp=$('#grpInviteInput');
   const target=(inp?inp.value:'').trim();
-  if(!target)return toast('Enter a shop name to invite');
-  if(normName(target)===normName(S.shop.name))return toast('That is already your shop');
-  if(!Array.isArray(grp.invites))grp.invites=[];
+  if(!target)return toast('Enter a shop/user name to invite');
+  if(normName(target)===normName(myShop))return toast('That is already your shop');
   if(grp.memberNames.some(m=>normName(m)===normName(target)))return toast('Already a member in this group');
   if(grp.invites.some(i=>normName(i.toShop)===normName(target)&&i.status==='pending'))return toast('Invite already sent');
-  grp.invites.push({id:uid(),toShop:target,status:'pending',t:Date.now()});
-  save();render();toast('Invite sent to '+target);
+
+  const matchedUser=(RT.users||[]).find(u=>u.uid!==RT.myUid && normName(u.username)===normName(target))
+    || (RT.users||[]).find(u=>u.uid!==RT.myUid && normName(u.username).includes(normName(target)));
+
+  const newInv={id:uid(),toShop:matchedUser?matchedUser.username:target,toUid:matchedUser?matchedUser.uid:null,status:'pending',t:Date.now()};
+  grp.invites.push(newInv);
+  if(!Array.isArray(grp.adminLogs))grp.adminLogs=[];
+  grp.adminLogs.push({id:uid(),text:newInv.toShop+' was invited to the group',t:Date.now()});
+
+  const localGrp=(S.community&&S.community.groups||[]).find(g=>g.id===grp.id);
+  if(localGrp){localGrp.invites=grp.invites;localGrp.adminLogs=grp.adminLogs;}
+
+  if(window.shotenSendSharedInvite){
+    try{
+      await window.shotenSendSharedInvite(grp,newInv);
+    }catch(e){console.warn(e)}
+  }
+
+  save();render();
+  toast(matchedUser?'Invite sent to '+newInv.toShop+' (delivered live)':'Invite saved for '+target);
 },
 acceptGroupInvite(d){
   const comm=S.community||(S.community=emptyCommunity());
@@ -944,7 +1116,7 @@ acceptGroupInvite(d){
   if(!grp)return;
   const inv=(grp.invites||[]).find(x=>x.id===d.id);
   if(!inv)return;
-  const myShop=S.shop.name||'My Shop';
+  const myShop=getDisplayName();
   if(normName(inv.toShop)!==normName(myShop)){
     return toast('Only '+inv.toShop+' can accept this invite');
   }
@@ -954,24 +1126,40 @@ acceptGroupInvite(d){
   }
   save();render();toast('You joined '+grp.name);
 },
-ctxRemoveMember(d){
+async ctxRemoveMember(d){
   closeCtxMenu();
-  const comm=S.community||(S.community=emptyCommunity());
-  const grp=comm.groups.find(g=>g.id===openGroupId);
+  const grp=allGroups().find(g=>g.id===openGroupId);
   if(!grp)return;
-  if(!isGroupAdminOrCo(grp,S.shop.name||'My Shop'))return toast('Only Admin can remove members');
+  if(!isGroupAdminOrCo(grp,getDisplayName()))return toast('Only Admin can remove members');
   const target=d.name;
   if(isGroupMainAdmin(grp,target))return toast('Cannot remove the main Admin');
+
   grp.memberNames=grp.memberNames.filter(m=>normName(m)!==normName(target));
   grp.coAdmins=(grp.coAdmins||[]).filter(m=>normName(m)!==normName(target));
+  const matchedUser=(RT.users||[]).find(u=>normName(u.username)===normName(target));
+  if(matchedUser && Array.isArray(grp.memberUids)){
+    grp.memberUids=grp.memberUids.filter(id=>id!==matchedUser.uid);
+  }
+  if(!Array.isArray(grp.adminLogs))grp.adminLogs=[];
+  grp.adminLogs.push({id:uid(),text:target+' was removed from the group',t:Date.now()});
+
+  const localGrp=(S.community&&S.community.groups||[]).find(g=>g.id===grp.id);
+  if(localGrp){
+    localGrp.memberNames=grp.memberNames;
+    localGrp.memberUids=grp.memberUids;
+    localGrp.coAdmins=grp.coAdmins;
+    localGrp.adminLogs=grp.adminLogs;
+  }
+  if(window.shotenUpdateSharedGroup){
+    await window.shotenUpdateSharedGroup(grp).catch(()=>{});
+  }
   save();render();toast(target+' removed from group');
 },
 ctxToggleCoAdmin(d){
   closeCtxMenu();
-  const comm=S.community||(S.community=emptyCommunity());
-  const grp=comm.groups.find(g=>g.id===openGroupId);
+  const grp=allGroups().find(g=>g.id===openGroupId);
   if(!grp)return;
-  if(!isGroupAdminOrCo(grp,S.shop.name||'My Shop'))return toast('Only Admin can manage co-admins');
+  if(!isGroupAdminOrCo(grp,getDisplayName()))return toast('Only Admin can manage co-admins');
   const target=d.name;
   if(isGroupMainAdmin(grp,target))return;
   if(!Array.isArray(grp.coAdmins))grp.coAdmins=[];
@@ -982,12 +1170,12 @@ ctxToggleCoAdmin(d){
     grp.coAdmins.push(target);
     toast(target+' is now a Co-Admin');
   }
+  if(window.shotenUpdateSharedGroup)window.shotenUpdateSharedGroup(grp).catch(()=>{});
   save();render();
 },
 ctxTempBanPrompt(d){
   closeCtxMenu();
-  const comm=S.community||(S.community=emptyCommunity());
-  const grp=comm.groups.find(g=>g.id===openGroupId);
+  const grp=allGroups().find(g=>g.id===openGroupId);
   if(!grp)return;
   const target=d.name;
   modal(
@@ -1005,30 +1193,31 @@ ctxTempBanPrompt(d){
       if(!grp.banCount)grp.banCount={};
       grp.tempBanUntil[key]=Date.now()+dur*mult;
       grp.banCount[key]=(+grp.banCount[key]||0)+1;
+      if(window.shotenUpdateSharedGroup)window.shotenUpdateSharedGroup(grp).catch(()=>{});
       toast(target+' temporarily banned');
     }
   );
 },
 ctxUnblockMember(d){
   closeCtxMenu();
-  const comm=S.community||(S.community=emptyCommunity());
-  const grp=comm.groups.find(g=>g.id===openGroupId);
+  const grp=allGroups().find(g=>g.id===openGroupId);
   if(!grp)return;
-  if(!isGroupAdminOrCo(grp,S.shop.name||'My Shop'))return toast('Only Admin can unblock members');
+  if(!isGroupAdminOrCo(grp,getDisplayName()))return toast('Only Admin can unblock members');
   const target=d.name;
   const key=normName(target);
   grp.permBanned=(grp.permBanned||[]).filter(x=>normName(x)!==key);
   if(grp.tempBanUntil)delete grp.tempBanUntil[key];
   if(grp.reports)grp.reports[key]=0;
+  if(window.shotenUpdateSharedGroup)window.shotenUpdateSharedGroup(grp).catch(()=>{});
   save();render();toast(target+' unblocked');
 },
 ctxReportMember(d){
   closeCtxMenu();
   const comm=S.community||(S.community=emptyCommunity());
-  const grp=comm.groups.find(g=>g.id===openGroupId);
+  const grp=allGroups().find(g=>g.id===openGroupId);
   if(!grp)return;
   const target=d.name;
-  const myShop=S.shop.name||'My Shop';
+  const myShop=getDisplayName();
   if(normName(target)===normName(myShop))return;
   const key=normName(target);
   if(!grp.reports)grp.reports={};
@@ -1056,13 +1245,13 @@ ctxReportMember(d){
   }else{
     toast('Report submitted');
   }
+  if(window.shotenUpdateSharedGroup)window.shotenUpdateSharedGroup(grp).catch(()=>{});
   save();render();
 },
-sendGroupMsg(){
-  const comm=S.community||(S.community=emptyCommunity());
-  const grp=comm.groups.find(g=>g.id===openGroupId);
+async sendGroupMsg(){
+  const grp=allGroups().find(g=>g.id===openGroupId);
   if(!grp)return toast('Open a group first');
-  const myShop=S.shop.name||'My Shop';
+  const myShop=getDisplayName();
   const ban=getMemberBanStatus(grp,myShop);
   if(ban.banned){
     return toast(ban.permanent?'You are permanently banned from this group':'You are suspended from this group ('+fmtBanRemaining(ban.until)+')');
@@ -1070,8 +1259,18 @@ sendGroupMsg(){
   const inp=$('#grpMsgInput');
   const text=(inp?inp.value:'').trim();
   if(!text)return toast('Write a message first');
-  grp.messages.push({id:uid(),shopName:myShop,text,t:Date.now()});
-  save();render();
+  if(window.shotenSendSharedGroupMessage && navigator.onLine){
+    try{
+      await window.shotenSendSharedGroupMessage(grp.id,text);
+      if(inp)inp.value='';
+    }catch(e){
+      console.error(e);
+      toast('Could not send group message');
+    }
+  }else{
+    grp.messages.push({id:uid(),shopName:myShop,senderName:myShop,text,t:Date.now(),createdAtMs:Date.now()});
+    save();render();
+  }
 },
 removeFromCat(d){
   const comm=S.community||(S.community=emptyCommunity());
@@ -1342,9 +1541,10 @@ function home(){
 
 function commV(){
   const comm=S.community||(S.community=normalizeCommunity(S.community));
-  const myShop=S.shop.name||'My Shop';
+  const grps=allGroups();
+  const myShop=getDisplayName();
   const rk=rankInfo();
-  const totalGroupMembers=comm.groups.reduce((a,g)=>a+(g.memberNames||[]).length,0);
+  const totalGroupMembers=grps.reduce((a,g)=>a+(g.memberNames||[]).length,0);
 
   const pills=[
     ['chats','Chats'],
@@ -1399,13 +1599,15 @@ function commV(){
       `;
     }
   } else if(commTab==='groups'){
-    const grp=comm.groups.find(g=>g.id===openGroupId)||null;
+    const grp=grps.find(g=>g.id===openGroupId)||null;
     if(grp){
       const isMainAdmin=isGroupMainAdmin(grp,myShop);
       const isCoAdmin=isGroupCoAdmin(grp,myShop);
       const isAdmin=isMainAdmin||isCoAdmin;
       const myBan=getMemberBanStatus(grp,myShop);
       const grpInvites=Array.isArray(grp.invites)?grp.invites:[];
+      const adminLogs=isMainAdmin ? activeAdminLogs(grp) : [];
+
       content=`
         <button type="button" class="btn sec sm" data-a="closeGroup" style="margin-bottom:10px">‹ Back to Groups</button>
         <div class="card">
@@ -1419,6 +1621,16 @@ function commV(){
             </div>
             ${isMainAdmin ? bg('Admin') : isCoAdmin ? bg('Co-Admin','w') : bg('Member')}
           </div>
+
+          ${isMainAdmin && adminLogs.length ? `
+            <div class="split-box" style="border:1px solid var(--or)">
+              <b style="color:var(--or)">Admin Activity Log (Auto-clears in 45 min)</b>
+              ${adminLogs.slice().reverse().map(lg=>{
+                const minsLeft=Math.max(1,Math.ceil((ADMIN_LOG_TTL_MS-(Date.now()-lg.t))/60000));
+                return `<div class="admin-log-item"><span>${esc(lg.text)}</span><span style="opacity:.7">${minsLeft}m left</span></div>`;
+              }).join('')}
+            </div>
+          ` : ''}
 
           <div class="split-box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
@@ -1453,38 +1665,29 @@ function commV(){
               : '<div class="empty">No members yet.</div>'}
           </div>
 
-          <div class="split-box">
-            <b>Group Invites</b>
-            ${isAdmin ? `
-              <label for="grpInviteInput">Invite shop to ${esc(grp.name)}</label>
+          ${isAdmin ? `
+            <div class="split-box">
+              <b>Group Invites (Admin Only)</b>
+              <label for="grpInviteInput">Find user / shop to invite to ${esc(grp.name)}</label>
               <div class="compose-bar" style="margin-top:4px">
-                <input id="grpInviteInput" placeholder="Enter shop name to invite..." autocomplete="off">
+                <input id="grpInviteInput" placeholder="Enter exact username or shop name..." autocomplete="off">
                 <button type="button" class="btn sec sm" data-a="sendGroupInvite">Invite</button>
               </div>
-              <div class="lbl" style="margin-top:6px">Invitees must accept the invite themselves</div>
-            ` : '<div class="lbl" style="margin-top:4px">Only the Admin can send invites for this group.</div>'}
-            ${grpInvites.length ? `
-              <div style="margin-top:10px">
-                ${grpInvites.map(inv=>{
-                  const isInvitee=normName(inv.toShop)===normName(myShop);
-                  return `<div class="row">
+              <div class="lbl" style="margin-top:6px">Sent live to the user's top-bar Messages & Invites icon</div>
+              ${grpInvites.length ? `
+                <div style="margin-top:10px">
+                  ${grpInvites.map(inv=>`<div class="row">
                     <div><b>${esc(inv.toShop)}</b><div class="lbl">${inv.status==='accepted'?'Joined group':'Invite pending'}</div></div>
                     ${inv.status==='accepted'
                       ? bg('Joined')
-                      : (isInvitee
-                          ? `<button type="button" class="btn sm" data-a="acceptGroupInvite" data-id="${inv.id}">Accept</button>`
-                          : `<div class="inv-pending">Invite Sent<br><span style="font-weight:400;opacity:.8">(Pending acceptance)</span></div>`)}
-                  </div>`;
-                }).join('')}
-              </div>
-            ` : ''}
-          </div>
+                      : `<div class="inv-pending">Invite Sent<br><span style="font-weight:400;opacity:.8">(Pending acceptance)</span></div>`}
+                  </div>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
 
-          <div class="chat-canvas">
-            ${grp.messages.length
-              ? grp.messages.map(m=>`<div class="bub ${normName(m.shopName)===normName(myShop)?'q':'a'}"><b>${esc(m.shopName)}</b> <small style="opacity:.7">${fmtT(m.t)}</small><div>${esc(m.text)}</div></div>`).join('')
-              : '<div class="empty">No messages in this group yet.</div>'}
-          </div>
+          <div id="grpChatCanvas" class="chat-canvas"></div>
 
           ${myBan.banned
             ? `<div class="ban-notice">${myBan.permanent?'You are permanently banned from sending messages in this group until an Admin unblocks you.':'You are temporarily banned from this group ('+fmtBanRemaining(myBan.until)+').'}</div>`
@@ -1498,9 +1701,9 @@ function commV(){
       content=`
         <button type="button" class="btn full" data-a="f" data-n="createGroup" style="margin-bottom:12px">+ Create group (become Admin)</button>
         <div class="card">
-          <h3>Your groups (${comm.groups.length})</h3>
-          ${comm.groups.length
-            ? comm.groups.map(g=>{
+          <h3>Your groups (${grps.length})</h3>
+          ${grps.length
+            ? grps.map(g=>{
                 const last=g.messages&&g.messages[g.messages.length-1];
                 return `<div class="row" data-a="openGroup" data-id="${g.id}" style="cursor:pointer">
                   <div class="chat-item">
@@ -1510,12 +1713,12 @@ function commV(){
                         <b>${esc(g.name)}</b>
                         <span class="lbl">${(g.memberNames||[]).length} members</span>
                       </div>
-                      <div class="chat-sub">${last?esc(last.shopName+': '+last.text):'Admin: '+esc(g.adminShop)}</div>
+                      <div class="chat-sub">${last?esc((last.senderName||last.shopName)+': '+last.text):'Admin: '+esc(g.adminShop)}</div>
                     </div>
                   </div>
                 </div>`;
               }).join('')
-            : '<div class="empty">Create a group first to invite people and see group members here.</div>'}
+            : '<div class="empty">Create a group or accept an invite from the top-bar icon to see groups here.</div>'}
         </div>
       `;
     }
@@ -1568,7 +1771,7 @@ function commV(){
         <div class="row"><span>Customers × 2</span><b>${S.customers.length*2}</b></div>
         <div class="row"><span>Suppliers × 2</span><b>${S.suppliers.length*2}</b></div>
         <div class="row"><span>Group members × 5</span><b>${totalGroupMembers*5}</b></div>
-        <div class="row"><span>Groups created × 8</span><b>${comm.groups.length*8}</b></div>
+        <div class="row"><span>Groups created × 8</span><b>${grps.length*8}</b></div>
       </div>
     `;
   }
@@ -1689,7 +1892,7 @@ function more(){const items=[['comm','Community'],['money','Expenses & cash book
  const back=`<button type="button" class="btn sec sm" data-a="sub" data-s="" style="margin-bottom:12px">‹ More</button>`;return back+({comm:commV,money,sup,reports,ask:askV,rank,set}[sub])()}
 
 function money(){const b=L.bal(),inn=S.sales.filter(s=>isT(s.t)).reduce((a,s)=>a+salePaidAmt(s),0)+S.cpay.filter(p=>isT(p.t)).reduce((a,p)=>a+(+p.amt||0),0),
- out=S.expenses.filter(e=>isT(e.t)).reduce((a,e)=>a+(+e.amt||0),0)+S.purchases.filter(p=>isT(p.t)).reduce((a,p)=>a+(+p.paid||0),0)+S.spay.filter(p=>isT(p.t)).reduce((a,p)=>a+(+p.amt||0),0),T=L.today();
+ out=S.expenses.filter(e=>isT(e.t)).reduce((a,e)=>a+(+e.amt||0),0)+S.purchases.filter(p=>p.paid&&isT(p.t)).reduce((a,p)=>a+(+p.paid||0),0)+S.spay.filter(p=>isT(p.t)).reduce((a,p)=>a+(+p.amt||0),0),T=L.today();
  return `<div class="grid">${card('Money in today',inr(inn),'g')}${card('Money out today',inr(out),'r')}${card('Cash',inr(b.cash))}${card('UPI',inr(b.upi))}${card('Bank',inr(b.bank))}${card('Closing total',inr(b.cash+b.upi+b.bank))}</div>
  <div class="card" style="margin-top:12px"><h3>Profit & loss today (estimate)</h3><div class="row"><span>Revenue</span><b>${inr(T.sales)}</b></div><div class="row"><span>Cost of goods sold</span><b>${inr(T.cogs)}</b></div><div class="row"><span>Expenses</span><b>${inr(T.exp)}</b></div><div class="row"><b>Estimated net profit</b><b class="${T.net<0?'r':'g'}">${inr(T.net)}</b></div></div>
  <button type="button" class="btn full" data-a="f" data-n="expense">Add expense</button><div class="card" style="margin-top:12px"><h3>Expenses</h3>${S.expenses.length?[...S.expenses].sort((a,b)=>b.t-a.t).map(e=>`<div class="row"><div><b>${esc(e.cat)}</b><div class="lbl">${fmtD(e.t)} · ${esc(e.method)}</div></div><b>${inr(e.amt)}</b></div>`).join(''):'<div class="empty">No expenses recorded.</div>'}</div>`}
@@ -1744,19 +1947,31 @@ function render(){
   tg.innerHTML=isDark()?SUN:MOON;
   tg.setAttribute('aria-label',isDark()?'Switch to light mode':'Switch to dark mode');
   $('#hc').textContent=inr(L.bal().cash);
+  updateInboxBadge();
   $('#app').innerHTML={home,bill,stock,khata,more}[tab]();
   $('#nav').innerHTML=[['home','Home'],['bill','Bill'],['box','Stock','stock'],['book','Khata','khata'],['more','More']].map(n=>{const t=n[2]||n[0];return `<button type="button" class="${tab===t?'on':''}" data-a="tab" data-t="${t}" aria-label="${n[1]}">${ico(n[0])}${n[1]}</button>`}).join('');
   if(tab==='bill')res();
-  if(tab==='more'&&sub==='comm'&&commTab==='chats'){
-    if(RT.activePeer){
-      renderPeerPresence();
-      renderRtMessages();
-    }else{
-      renderSearchMatches();
+  if(tab==='more'&&sub==='comm'){
+    if(commTab==='chats'){
+      if(RT.activePeer){
+        renderPeerPresence();
+        renderRtMessages();
+      }else{
+        renderSearchMatches();
+      }
+    } else if(commTab==='groups' && openGroupId){
+      renderGroupMessages();
     }
   }
   translatePage();
 }
+
+// Refresh admin log expiry every minute if viewing a group
+setInterval(()=>{
+  if(tab==='more'&&sub==='comm'&&commTab==='groups'&&openGroupId){
+    render();
+  }
+}, 60000);
 
 window.shotenGetData = () => S;
 
@@ -1795,7 +2010,7 @@ if (localStorage.getItem("shoten_offline_access") === "yes") {
 }
 </script>
 
-<!-- Firebase login protection + Real-Time Community (Offline-Safe) -->
+<!-- Firebase login protection + Real-Time Community & Shared Groups (Offline-Safe) -->
 <script type="module">
 const firebaseConfig = {
   apiKey: "AIzaSyD_XAHQG-Pp4cNsMf1Edj00DwOMDOW_Nps",
@@ -1832,7 +2047,7 @@ async function initCloud() {
       {
         getFirestore, doc, getDoc, setDoc, updateDoc,
         collection, query, where, getDocs, addDoc,
-        orderBy, onSnapshot, serverTimestamp
+        orderBy, onSnapshot, serverTimestamp, arrayUnion
       },
       { getAuth, onAuthStateChanged, signOut }
     ] = await Promise.all([
@@ -1928,7 +2143,7 @@ async function initCloud() {
         } catch (e) {}
       };
 
-      // Live directory of logged-in Shoten users for instant search & green dots
+      // Live directory of logged-in Shoten users
       if (RT.unsubUsers) RT.unsubUsers();
       RT.unsubUsers = onSnapshot(collection(db, "users"), (snap) => {
         const list = [];
@@ -1956,6 +2171,106 @@ async function initCloud() {
       }, (err) => {
         console.warn("Users listener error:", err);
       });
+
+      // Live listener for shared groups where this user is a member
+      if (RT.unsubGroups) RT.unsubGroups();
+      RT.unsubGroups = onSnapshot(
+        query(collection(db, "communityGroups"), where("memberUids", "array-contains", user.uid)),
+        (snap) => {
+          RT.sharedGroups = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          if (tab === "more" && sub === "comm" && commTab === "groups") {
+            render();
+          }
+        },
+        (err) => console.warn("Shared groups listener error:", err)
+      );
+
+      // Live listener for incoming group invites addressed to this user
+      if (RT.unsubInvites) RT.unsubInvites();
+      RT.unsubInvites = onSnapshot(
+        query(collection(db, "groupInvites"), where("toUid", "==", user.uid), where("status", "==", "pending")),
+        (snap) => {
+          RT.incomingInvites = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          updateInboxBadge();
+        },
+        (err) => console.warn("Group invites listener error:", err)
+      );
+
+      window.shotenCreateSharedGroup = async (grp) => {
+        await setDoc(doc(db, "communityGroups", grp.id), {
+          ...grp,
+          memberUids: [user.uid],
+          adminUid: user.uid,
+          updatedAt: Date.now()
+        });
+      };
+
+      window.shotenUpdateSharedGroup = async (grp) => {
+        await setDoc(doc(db, "communityGroups", grp.id), {
+          ...grp,
+          updatedAt: Date.now()
+        }, { merge: true });
+      };
+
+      window.shotenSendSharedInvite = async (grp, inv) => {
+        // Ensure shared group document exists in Firestore
+        await setDoc(doc(db, "communityGroups", grp.id), {
+          ...grp,
+          memberUids: Array.from(new Set([...(grp.memberUids || []), user.uid])),
+          adminUid: grp.adminUid || user.uid,
+          updatedAt: Date.now()
+        }, { merge: true });
+
+        if (inv.toUid) {
+          await setDoc(doc(db, "groupInvites", inv.id), {
+            id: inv.id,
+            groupId: grp.id,
+            groupName: grp.name,
+            fromUid: user.uid,
+            fromName: getDisplayName(),
+            toUid: inv.toUid,
+            toName: inv.toShop,
+            status: "pending",
+            createdAtMs: Date.now()
+          });
+        }
+      };
+
+      window.shotenAcceptSharedInvite = async (inv) => {
+        const myName = getDisplayName();
+        await updateDoc(doc(db, "groupInvites", inv.id), { status: "accepted" });
+        await updateDoc(doc(db, "communityGroups", inv.groupId), {
+          memberUids: arrayUnion(user.uid),
+          memberNames: arrayUnion(myName),
+          updatedAt: Date.now()
+        });
+      };
+
+      window.shotenWatchGroupMsgs = (groupId) => {
+        if (RT.unsubGroupMsgs) { RT.unsubGroupMsgs(); RT.unsubGroupMsgs = null; }
+        const qRef = query(
+          collection(db, "communityGroups", groupId, "messages"),
+          orderBy("createdAtMs", "asc")
+        );
+        RT.unsubGroupMsgs = onSnapshot(qRef, (snap) => {
+          RT.groupMessages = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderGroupMessages();
+        }, (err) => console.warn("Group messages listener error:", err));
+      };
+
+      window.shotenSendSharedGroupMessage = async (groupId, text) => {
+        const cleanText = (text || "").trim();
+        if (!cleanText || !groupId) return;
+        const senderName = getDisplayName();
+        await addDoc(collection(db, "communityGroups", groupId, "messages"), {
+          senderId: user.uid,
+          senderName,
+          shopName: senderName,
+          text: cleanText,
+          createdAtMs: Date.now(),
+          createdAt: serverTimestamp()
+        });
+      };
 
       // Prefix search helper for similar usernames
       window.shotenSearchUsers = async (rawQuery) => {
