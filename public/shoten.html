@@ -19,8 +19,12 @@ body{
   visibility:hidden;
 }
 h1,h2,h3,.big{font-family:Fraunces,Georgia,serif;margin:0}
-header{background:var(--hd);color:var(--hdt);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
-header h1{font-size:22px}header small{opacity:.7;display:block;font-size:11px}
+header{background:var(--hd);color:var(--hdt);padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+header>div:first-child{min-width:0;flex:1}
+header h1{font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header small{opacity:.7;display:block;font-size:11px}
+.hdr-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}
+.hdr-top-row{display:flex;align-items:center;gap:10px}
+.hdr-sub-row{display:flex;justify-content:flex-end;width:100%}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--hd);z-index:10}
 .tg{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid #F7E7CF55;background:transparent;color:var(--hdt);cursor:pointer;display:grid;place-items:center;padding:0}.tg:active{transform:scale(.92)}.tg svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hdr-badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--or);color:#fff;font-size:11px;font-weight:700;display:none;place-items:center;line-height:1;border:2px solid var(--hd)}
@@ -97,16 +101,20 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
       Checking connection...
     </small>
   </div>
-  <div style="display:flex;align-items:center;gap:10px">
-    <div style="text-align:right"><small>Cash in hand</small><b id="hc"></b></div>
-    <button id="inboxBtn" class="tg" data-a="openInbox" type="button" aria-label="Messages and invites" title="Messages & Invites">
-      <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      <span id="inboxBadge" class="hdr-badge">0</span>
-    </button>
-    <button id="tg" class="tg" data-a="theme" type="button"></button>
-    <button id="installBtn" class="tg" type="button" aria-label="Download app" title="Download App">
-      <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-    </button>
+  <div class="hdr-right">
+    <div class="hdr-top-row">
+      <div style="text-align:right"><small>Cash in hand</small><b id="hc"></b></div>
+      <button id="tg" class="tg" data-a="theme" type="button"></button>
+      <button id="installBtn" class="tg" type="button" aria-label="Download app" title="Download App">
+        <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="hdr-sub-row">
+      <button id="inboxBtn" class="tg" data-a="openInbox" type="button" aria-label="Messages and invites" title="Messages & Invites">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span id="inboxBadge" class="hdr-badge">0</span>
+      </button>
+    </div>
   </div>
 </header>
 <main id="app"></main>
@@ -1254,7 +1262,7 @@ async sendGroupMsg(){
   const myShop=getDisplayName();
   const ban=getMemberBanStatus(grp,myShop);
   if(ban.banned){
-    return toast(ban.permanent?'You are permanently banned from this group':'You are suspended from this group ('+fmtBanRemaining(ban.until)+')');
+    return toast(ban.permanent?'You are permanently banned from this group until an Admin unblocks you.':'You are suspended from this group ('+fmtBanRemaining(ban.until)+')');
   }
   const inp=$('#grpMsgInput');
   const text=(inp?inp.value:'').trim();
@@ -2213,7 +2221,6 @@ async function initCloud() {
       };
 
       window.shotenSendSharedInvite = async (grp, inv) => {
-        // Ensure shared group document exists in Firestore
         await setDoc(doc(db, "communityGroups", grp.id), {
           ...grp,
           memberUids: Array.from(new Set([...(grp.memberUids || []), user.uid])),
