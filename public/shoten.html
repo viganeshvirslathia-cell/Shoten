@@ -42,7 +42,8 @@ main{max-width:760px;margin:0 auto;padding:16px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
 .row>div:first-child{min-width:0}
 .badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:#2c7a6722;color:var(--teal);white-space:nowrap}.badge.w{background:#dd5f2c22;color:var(--or)}.badge.b{background:#b23a2622;color:var(--rust)}
-input,select{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;background:var(--card);color:var(--ink)}
+input,select,textarea{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:var(--card);color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
 label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 .lbl-row{display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px}
 .lbl-row label{margin:0}
@@ -92,6 +93,10 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .ctx-btn.danger{color:var(--rust)}
 .inv-pending{font-size:11px;font-weight:600;color:#e0a832;text-align:right;line-height:1.25}
 .ban-notice{font-size:12px;color:var(--rust);background:#b23a2618;border:1px solid #b23a2644;border-radius:10px;padding:8px 10px;margin-top:8px}
+.invite-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 12px}
+.invite-mode-btn{min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px inherit;cursor:pointer}
+.invite-mode-btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.copy-box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:13px;word-break:break-word;margin:8px 0}
 @media(min-width:700px){.qa{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <header>
@@ -651,11 +656,26 @@ const toast=m=>{const el=$('#toast');el.textContent=m;el.classList.add('on');cle
 const num=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:NaN};
 function fld(id,label,type='text',val='',x=''){return `<label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(val)}" ${x}>`}
 function sel(id,label,opts,v){return `<label for="${id}">${label}</label><select id="${id}">${opts.map(o=>{const [a,b]=Array.isArray(o)?o:[o,o];return `<option value="${esc(a)}" ${a===v?'selected':''}>${esc(b)}</option>`}).join('')}</select>`}
-function modal(title,body,okLabel,fn){const m=$('#modal');m.innerHTML=`<div role="dialog" aria-label="${esc(title)}"><h2 style="margin-bottom:6px">${esc(title)}</h2>${body}<div class="err" id="err"></div><div class="grid"><button type="button" class="btn sec" id="mx">${esc(t('Cancel'))}</button><button type="button" class="btn" id="mok">${esc(okLabel)}</button></div></div>`;m.classList.add('on');
- $('#mx').onclick=()=>m.classList.remove('on');$('#mok').onclick=()=>{const e=fn();if(e){$('#err').textContent=e;return}m.classList.remove('on');save();render()}}
+function modal(title,body,okLabel,fn,opts={}){
+  const m=$('#modal');
+  const hideOk=!!opts.hideOk;
+  m.innerHTML=`<div role="dialog" aria-label="${esc(title)}"><h2 style="margin-bottom:6px">${esc(title)}</h2>${body}<div class="err" id="err"></div><div class="${hideOk?'':'grid'}" style="${hideOk?'display:flex;justify-content:flex-end':''}"><button type="button" class="btn sec" id="mx">${esc(opts.cancelLabel||t('Cancel'))}</button>${hideOk?'':`<button type="button" class="btn ${opts.okCls||''}" id="mok">${esc(okLabel)}</button>`}</div></div>`;
+  m.classList.add('on');
+  $('#mx').onclick=()=>m.classList.remove('on');
+  const mok=$('#mok');
+  if(mok){
+    mok.onclick=async()=>{
+      const e=await fn();
+      if(e){$('#err').textContent=e;return}
+      m.classList.remove('on');
+      save();
+      render();
+    };
+  }
+}
 const v=id=>{const el=$('#'+id);return el?el.value:''};
 
-// ---- group moderation helpers ----
+// ---- group moderation & invite helpers ----
 function isGroupMainAdmin(grp,name){
   if(grp.adminUid && RT.myUid && normName(name)===normName(getDisplayName())) return grp.adminUid===RT.myUid;
   return normName(grp.adminShop)===normName(name);
@@ -665,6 +685,22 @@ function isGroupCoAdmin(grp,name){
 }
 function isGroupAdminOrCo(grp,name){
   return isGroupMainAdmin(grp,name)||isGroupCoAdmin(grp,name);
+}
+function buildGroupShareMessage(grp){
+  const url=new URL(window.location.href);
+  url.searchParams.set('groupInvite',grp.id);
+  url.searchParams.set('groupName',grp.name);
+  return `Join my group "${grp.name}" on Shoten: ${url.toString()}`;
+}
+function syncGroupEverywhere(grp){
+  const localGrp=(S.community&&S.community.groups||[]).find(g=>g.id===grp.id);
+  if(localGrp){
+    Object.assign(localGrp,normalizeGroup(grp));
+  }
+  const rtIdx=(RT.sharedGroups||[]).findIndex(g=>g.id===grp.id);
+  if(rtIdx!==-1){
+    RT.sharedGroups[rtIdx]=normalizeGroup(grp);
+  }
 }
 function getMemberBanStatus(grp,name){
   const key=normName(name);
@@ -864,7 +900,7 @@ purchase(){if(!S.suppliers.length||!S.products.length){toast('Add a supplier and
 createGroup(){
   const comm=S.community||(S.community=emptyCommunity());
   const myShop=getDisplayName();
-  modal('Create group',fld('gn','Group name')+'<p class="lbl" style="margin-top:8px">You will be the Admin. Invited users receive requests in their top-bar inbox.</p>','Create',()=>{
+  modal('Create group',fld('gn','Group name')+'<p class="lbl" style="margin-top:8px">You will be the Admin. Both you and members can send invites; only you as Admin can delete all invitations.</p>','Create',()=>{
     const gn=v('gn').trim();
     if(!gn)return'Enter a group name.';
     const newGrp=normalizeGroup({
@@ -960,7 +996,7 @@ openInbox(){
     ? pending.map(inv=>`<div class="row">
         <div>
           <b>${esc(inv.groupName||'Group')}</b>
-          <div class="lbl">Invited by ${esc(inv.fromName||'Admin')}</div>
+          <div class="lbl">Invited by ${esc(inv.fromName||'Member')}</div>
         </div>
         <button type="button" class="btn sm" data-a="acceptIncomingInvite" data-id="${esc(inv.id)}">Accept</button>
       </div>`).join('')
@@ -1086,38 +1122,170 @@ closeGroup(){
 },
 closeCtx(){closeCtxMenu()},
 toggleRemoveMember(){removeMemberMode=!removeMemberMode;render()},
-async sendGroupInvite(){
-  const grp=allGroups().find(g=>g.id===openGroupId);
-  if(!grp)return toast('Create or open a group first');
+
+// ---- Open Invite Modal (Admin & Members) + Admin-Only Delete All Invitations ----
+openInviteModal(d){
+  const grp=allGroups().find(g=>g.id===(d&&d.id?d.id:openGroupId));
+  if(!grp)return toast('Open a group first');
   const myShop=getDisplayName();
-  if(!isGroupAdminOrCo(grp,myShop))return toast('Only the group Admin can send invites');
-  const inp=$('#grpInviteInput');
-  const target=(inp?inp.value:'').trim();
-  if(!target)return toast('Enter a shop/user name to invite');
-  if(normName(target)===normName(myShop))return toast('That is already your shop');
-  if(grp.memberNames.some(m=>normName(m)===normName(target)))return toast('Already a member in this group');
-  if(grp.invites.some(i=>normName(i.toShop)===normName(target)&&i.status==='pending'))return toast('Invite already sent');
+  const shareText=buildGroupShareMessage(grp);
+  let mode='individual';
 
-  const matchedUser=(RT.users||[]).find(u=>u.uid!==RT.myUid && normName(u.username)===normName(target))
-    || (RT.users||[]).find(u=>u.uid!==RT.myUid && normName(u.username).includes(normName(target)));
+  const renderInviteBody=()=>{
+    const indivSection=`
+      <div id="invIndivPane">
+        <label for="invIndivName">Send to individual (enter name)</label>
+        <input id="invIndivName" placeholder="Write the person or shop name..." autocomplete="off">
+        <div class="lbl" style="margin-top:6px">Any member or Admin can send a group invite to a person or copy it for chats.</div>
+      </div>`;
+    const othersSection=`
+      <div id="invOthersPane" style="display:none">
+        <label>Copy invite for other people in chats</label>
+        <div class="copy-box" id="invShareBox">${esc(shareText)}</div>
+        <button type="button" class="btn sec full" id="copyInviteBtn">Copy invite for chats</button>
+      </div>`;
+    return `
+      <p class="lbl" style="margin-top:0">Group: <b>${esc(grp.name)}</b></p>
+      <div class="invite-mode-grid">
+        <button type="button" class="invite-mode-btn on" id="modeIndivBtn">Individual</button>
+        <button type="button" class="invite-mode-btn" id="modeOthersBtn">Other people</button>
+      </div>
+      ${indivSection}
+      ${othersSection}
+    `;
+  };
 
-  const newInv={id:uid(),toShop:matchedUser?matchedUser.username:target,toUid:matchedUser?matchedUser.uid:null,status:'pending',t:Date.now()};
-  grp.invites.push(newInv);
-  if(!Array.isArray(grp.adminLogs))grp.adminLogs=[];
-  grp.adminLogs.push({id:uid(),text:newInv.toShop+' was invited to the group',t:Date.now()});
+  modal(
+    'Invite to '+grp.name,
+    renderInviteBody(),
+    'Send invite',
+    async()=>{
+      if(mode==='others'){
+        const text=$('#invShareBox')?$('#invShareBox').textContent:shareText;
+        try{
+          if(navigator.clipboard && navigator.clipboard.writeText){
+            await navigator.clipboard.writeText(text);
+          }else{
+            const ta=document.createElement('textarea');
+            ta.value=text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          toast('Invite copied for chats');
+          return;
+        }catch(e){
+          toast('Copy invite text from the box above');
+          return;
+        }
+      }
 
-  const localGrp=(S.community&&S.community.groups||[]).find(g=>g.id===grp.id);
-  if(localGrp){localGrp.invites=grp.invites;localGrp.adminLogs=grp.adminLogs;}
+      const target=v('invIndivName').trim();
+      if(!target)return'Write the name of the person you want to invite.';
+      if(normName(target)===normName(myShop))return'That is already your own name.';
+      if((grp.memberNames||[]).some(m=>normName(m)===normName(target)))return'This person is already a member of the group.';
+      if((grp.invites||[]).some(i=>normName(i.toShop)===normName(target)&&i.status==='pending'))return'An invite is already pending for this person.';
 
-  if(window.shotenSendSharedInvite){
-    try{
-      await window.shotenSendSharedInvite(grp,newInv);
-    }catch(e){console.warn(e)}
+      const matchedUser=(RT.users||[]).find(u=>u.uid!==RT.myUid && normName(u.username)===normName(target))
+        || (RT.users||[]).find(u=>u.uid!==RT.myUid && normName(u.username).includes(normName(target)));
+
+      const newInv={
+        id:uid(),
+        toShop:matchedUser?matchedUser.username:target,
+        toUid:matchedUser?matchedUser.uid:null,
+        invitedBy:myShop,
+        status:'pending',
+        t:Date.now()
+      };
+      if(!Array.isArray(grp.invites))grp.invites=[];
+      grp.invites.push(newInv);
+      if(!Array.isArray(grp.adminLogs))grp.adminLogs=[];
+      grp.adminLogs.push({id:uid(),text:newInv.toShop+' invited by '+myShop,t:Date.now()});
+
+      syncGroupEverywhere(grp);
+
+      if(window.shotenSendSharedInvite){
+        try{await window.shotenSendSharedInvite(grp,newInv)}catch(e){console.warn(e)}
+      }
+      toast(matchedUser?'Invite sent to '+newInv.toShop:'Invite created for '+newInv.toShop);
+    }
+  );
+
+  const indivBtn=$('#modeIndivBtn');
+  const othersBtn=$('#modeOthersBtn');
+  const indivPane=$('#invIndivPane');
+  const othersPane=$('#invOthersPane');
+  const mok=$('#mok');
+
+  const setMode=(nextMode)=>{
+    mode=nextMode;
+    if(mode==='individual'){
+      indivBtn.classList.add('on');
+      othersBtn.classList.remove('on');
+      indivPane.style.display='block';
+      othersPane.style.display='none';
+      if(mok)mok.textContent='Send invite';
+    }else{
+      othersBtn.classList.add('on');
+      indivBtn.classList.remove('on');
+      indivPane.style.display='none';
+      othersPane.style.display='block';
+      if(mok)mok.textContent='Copy & close';
+    }
+  };
+
+  indivBtn.onclick=()=>setMode('individual');
+  othersBtn.onclick=()=>setMode('others');
+
+  const copyBtn=$('#copyInviteBtn');
+  if(copyBtn){
+    copyBtn.onclick=async()=>{
+      try{
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          await navigator.clipboard.writeText(shareText);
+        }else{
+          const ta=document.createElement('textarea');
+          ta.value=shareText;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        toast('Group invite copied! Paste it into any chat.');
+      }catch(e){
+        toast('Select and copy the invite message above');
+      }
+    };
   }
-
-  save();render();
-  toast(matchedUser?'Invite sent to '+newInv.toShop+' (delivered live)':'Invite saved for '+target);
 },
+
+deleteAllGroupInvites(d){
+  const grp=allGroups().find(g=>g.id===(d&&d.id?d.id:openGroupId));
+  if(!grp)return toast('Open a group first');
+  const myShop=getDisplayName();
+  if(!isGroupAdminOrCo(grp,myShop))return toast('Only the group Admin can delete all invitations');
+  const count=(grp.invites||[]).length;
+  if(!count)return toast('No invitations to delete');
+
+  modal(
+    'Delete all invitations',
+    `<p>This will permanently <b>delete all ${count} invitation(s)</b> in <b>${esc(grp.name)}</b>. Only the Admin can perform this action.</p>`,
+    'Delete all invitations',
+    async()=>{
+      grp.invites=[];
+      if(!Array.isArray(grp.adminLogs))grp.adminLogs=[];
+      grp.adminLogs.push({id:uid(),text:'All invitations deleted by Admin '+myShop,t:Date.now()});
+      syncGroupEverywhere(grp);
+      if(window.shotenUpdateSharedGroup){
+        try{await window.shotenUpdateSharedGroup(grp)}catch(e){console.warn(e)}
+      }
+      toast('All invitations deleted');
+    },
+    {okCls:'red'}
+  );
+},
+
 acceptGroupInvite(d){
   const comm=S.community||(S.community=emptyCommunity());
   const grp=comm.groups.find(g=>g.id===openGroupId);
@@ -1151,13 +1319,7 @@ async ctxRemoveMember(d){
   if(!Array.isArray(grp.adminLogs))grp.adminLogs=[];
   grp.adminLogs.push({id:uid(),text:target+' was removed from the group',t:Date.now()});
 
-  const localGrp=(S.community&&S.community.groups||[]).find(g=>g.id===grp.id);
-  if(localGrp){
-    localGrp.memberNames=grp.memberNames;
-    localGrp.memberUids=grp.memberUids;
-    localGrp.coAdmins=grp.coAdmins;
-    localGrp.adminLogs=grp.adminLogs;
-  }
+  syncGroupEverywhere(grp);
   if(window.shotenUpdateSharedGroup){
     await window.shotenUpdateSharedGroup(grp).catch(()=>{});
   }
@@ -1178,6 +1340,7 @@ ctxToggleCoAdmin(d){
     grp.coAdmins.push(target);
     toast(target+' is now a Co-Admin');
   }
+  syncGroupEverywhere(grp);
   if(window.shotenUpdateSharedGroup)window.shotenUpdateSharedGroup(grp).catch(()=>{});
   save();render();
 },
@@ -1201,6 +1364,7 @@ ctxTempBanPrompt(d){
       if(!grp.banCount)grp.banCount={};
       grp.tempBanUntil[key]=Date.now()+dur*mult;
       grp.banCount[key]=(+grp.banCount[key]||0)+1;
+      syncGroupEverywhere(grp);
       if(window.shotenUpdateSharedGroup)window.shotenUpdateSharedGroup(grp).catch(()=>{});
       toast(target+' temporarily banned');
     }
@@ -1216,6 +1380,7 @@ ctxUnblockMember(d){
   grp.permBanned=(grp.permBanned||[]).filter(x=>normName(x)!==key);
   if(grp.tempBanUntil)delete grp.tempBanUntil[key];
   if(grp.reports)grp.reports[key]=0;
+  syncGroupEverywhere(grp);
   if(window.shotenUpdateSharedGroup)window.shotenUpdateSharedGroup(grp).catch(()=>{});
   save();render();toast(target+' unblocked');
 },
@@ -1253,6 +1418,7 @@ ctxReportMember(d){
   }else{
     toast('Report submitted');
   }
+  syncGroupEverywhere(grp);
   if(window.shotenUpdateSharedGroup)window.shotenUpdateSharedGroup(grp).catch(()=>{});
   save();render();
 },
@@ -1458,7 +1624,6 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;
   if(e.target.id==='dmInput'){e.preventDefault();act.sendDirectMsg()}
   else if(e.target.id==='grpMsgInput'){e.preventDefault();act.sendGroupMsg()}
-  else if(e.target.id==='grpInviteInput'){e.preventDefault();act.sendGroupInvite()}
   else if(e.target.id==='commSearchInput'){e.preventDefault();act.openChatFromInput()}
 });
 
@@ -1627,7 +1792,10 @@ function commV(){
                 <div class="lbl">Admin: ${esc(grp.adminShop)} · ${grp.memberNames.length} member(s)</div>
               </div>
             </div>
-            ${isMainAdmin ? bg('Admin') : isCoAdmin ? bg('Co-Admin','w') : bg('Member')}
+            <div style="display:flex;align-items:center;gap:6px">
+              <button type="button" class="btn sm" data-a="openInviteModal" data-id="${grp.id}">Invite</button>
+              ${isMainAdmin ? bg('Admin') : isCoAdmin ? bg('Co-Admin','w') : bg('Member')}
+            </div>
           </div>
 
           ${isMainAdmin && adminLogs.length ? `
@@ -1673,27 +1841,29 @@ function commV(){
               : '<div class="empty">No members yet.</div>'}
           </div>
 
-          ${isAdmin ? `
-            <div class="split-box">
-              <b>Group Invites (Admin Only)</b>
-              <label for="grpInviteInput">Find user / shop to invite to ${esc(grp.name)}</label>
-              <div class="compose-bar" style="margin-top:4px">
-                <input id="grpInviteInput" placeholder="Enter exact username or shop name..." autocomplete="off">
-                <button type="button" class="btn sec sm" data-a="sendGroupInvite">Invite</button>
+          <div class="split-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+              <b>Group Invitations (${grpInvites.length})</b>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn sec sm" data-a="openInviteModal" data-id="${grp.id}">+ Invite</button>
+                ${isAdmin ? `<button type="button" class="btn red sm" data-a="deleteAllGroupInvites" data-id="${grp.id}">Delete all invitations</button>` : ''}
               </div>
-              <div class="lbl" style="margin-top:6px">Sent live to the user's top-bar Messages & Invites icon</div>
-              ${grpInvites.length ? `
-                <div style="margin-top:10px">
-                  ${grpInvites.map(inv=>`<div class="row">
-                    <div><b>${esc(inv.toShop)}</b><div class="lbl">${inv.status==='accepted'?'Joined group':'Invite pending'}</div></div>
-                    ${inv.status==='accepted'
-                      ? bg('Joined')
-                      : `<div class="inv-pending">Invite Sent<br><span style="font-weight:400;opacity:.8">(Pending acceptance)</span></div>`}
-                  </div>`).join('')}
-                </div>
-              ` : ''}
             </div>
-          ` : ''}
+            <div class="lbl">Tap Invite to send to an individual or copy for other people in chats.${isAdmin ? ' Only Admin can delete all invitations.' : ''}</div>
+            ${grpInvites.length ? `
+              <div style="margin-top:8px">
+                ${grpInvites.map(inv=>`<div class="row">
+                  <div>
+                    <b>${esc(inv.toShop)}</b>
+                    <div class="lbl">${inv.invitedBy?'Invited by '+esc(inv.invitedBy)+' · ':''}${inv.status==='accepted'?'Joined group':'Invite pending'}</div>
+                  </div>
+                  ${inv.status==='accepted'
+                    ? bg('Joined')
+                    : `<div class="inv-pending">Invite Sent<br><span style="font-weight:400;opacity:.8">(Pending acceptance)</span></div>`}
+                </div>`).join('')}
+              </div>
+            ` : '<div class="empty" style="padding:12px 0">No invitations in this group.</div>'}
+          </div>
 
           <div id="grpChatCanvas" class="chat-canvas"></div>
 
