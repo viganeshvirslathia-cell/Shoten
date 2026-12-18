@@ -39,6 +39,7 @@ main{max-width:760px;margin:0 auto;padding:16px}
 .btn{min-height:46px;border:0;border-radius:12px;padding:0 16px;font:600 15px inherit;font-family:inherit;background:var(--or);color:#fff;cursor:pointer}
 .btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.sm{min-height:36px;padding:0 12px;font-size:13px}.btn.red{background:var(--rust)}.btn.full{width:100%}
 .btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
 .row>div:first-child{min-width:0}
 .badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:#2c7a6722;color:var(--teal);white-space:nowrap}.badge.w{background:#dd5f2c22;color:var(--or)}.badge.b{background:#b23a2622;color:var(--rust)}
@@ -56,7 +57,8 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .bars{display:flex;gap:6px;align-items:flex-end;height:90px}.bars div{flex:1;text-align:center;font-size:10px;color:var(--mut)}.bars i{display:block;background:var(--or);border-radius:6px 6px 0 0;min-height:3px}
 .pills{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:8px 0;scrollbar-width:none}.pills::-webkit-scrollbar{display:none}.pills button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 14px;font:inherit;min-height:40px;cursor:pointer;white-space:nowrap;flex-shrink:0}.pills .on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .av-wrap{position:relative;display:inline-grid;place-items:center;width:42px;height:42px;flex-shrink:0}
-.av{width:42px;height:42px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-weight:600;color:var(--or);flex-shrink:0;font-size:14px}
+.av{width:42px;height:42px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-weight:600;color:var(--or);flex-shrink:0;font-size:14px;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
 .online-dot{position:absolute;bottom:0;right:0;width:12px;height:12px;border-radius:50%;background:#25D366;border:2px solid var(--card);display:none}
 .online-dot.on{display:block}
 .chat-item{display:flex;align-items:center;gap:12px;width:100%}
@@ -80,6 +82,18 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
 .chat-scroll{max-height:260px;overflow:auto;padding:4px 0}
 .admin-log-item{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mut);padding:6px 8px;background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:6px}
+
+/* Invite user search results picker */
+.inv-results{margin-top:8px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.inv-user-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s}
+.inv-user-row:last-child{border-bottom:0}
+.inv-user-row:hover,.inv-user-row:active{background:var(--bg)}
+.inv-user-row.selected{background:#dd5f2c22;outline:2px solid var(--or);outline-offset:-2px}
+.inv-user-info{flex:1;min-width:0}
+.inv-user-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inv-user-sub{font-size:12px;color:var(--mut)}
+.inv-selected-card{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--teal);background:#2c7a6714}
+.inv-empty{padding:14px 12px;text-align:center;font-size:13px;color:var(--mut)}
 
 /* Group member long-press / context menu */
 .member-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;border-radius:8px;padding:10px 6px}
@@ -386,6 +400,7 @@ const DAY=864e5,day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTim
 const fmtD=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
 const fmtT=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
 const initials=n=>(String(n||'S').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('')||'S').toUpperCase();
+const avatarInner=(name,photoURL)=>photoURL?`<img src="${esc(photoURL)}" alt="${esc(name)}" onerror="this.remove();this.parentNode.textContent='${esc(initials(name))}'">`:esc(initials(name));
 const ACC={Cash:'cash',UPI:'upi',Card:'bank',Bank:'bank'};
 const normName=name=>String(name||'').trim().toLowerCase();
 
@@ -813,7 +828,7 @@ function renderSearchMatches(){
     return `<div class="row" data-a="openRtChat" data-uid="${esc(u.uid)}" data-name="${esc(u.username)}" style="cursor:pointer">
       <div class="chat-item">
         <div class="av-wrap">
-          <div class="av">${esc(initials(u.username))}</div>
+          <div class="av">${avatarInner(u.username,u.photoURL)}</div>
           <span class="online-dot ${online?'on':''}" title="${online?'Online':'Offline'}"></span>
         </div>
         <div class="chat-meta">
@@ -1005,7 +1020,7 @@ openInbox(){
     ? peers.map(u=>`<div class="row" data-a="openRtChatFromInbox" data-uid="${esc(u.uid)}" data-name="${esc(u.username)}" style="cursor:pointer">
         <div class="chat-item">
           <div class="av-wrap" style="width:36px;height:36px">
-            <div class="av" style="width:36px;height:36px;font-size:12px">${esc(initials(u.username))}</div>
+            <div class="av" style="width:36px;height:36px;font-size:12px">${avatarInner(u.username,u.photoURL)}</div>
             <span class="online-dot ${u.isOnline?'on':''}"></span>
           </div>
           <div class="chat-meta">
@@ -1067,7 +1082,7 @@ openRtChat(d){
   if(!targetUid)return toast('User ID missing');
   if(targetUid===RT.myUid)return toast('That is your own account');
   const existing=(RT.users||[]).find(u=>u.uid===targetUid);
-  RT.activePeer={uid:targetUid,username:existing?.username||targetName,isOnline:!!existing?.isOnline};
+  RT.activePeer={uid:targetUid,username:existing?.username||targetName,photoURL:existing?.photoURL||'',isOnline:!!existing?.isOnline};
   chatWith=RT.activePeer.username;
   commTab='chats';
   if(window.shotenWatchPeer)window.shotenWatchPeer(targetUid);
@@ -1123,20 +1138,24 @@ closeGroup(){
 closeCtx(){closeCtxMenu()},
 toggleRemoveMember(){removeMemberMode=!removeMemberMode;render()},
 
-// ---- Open Invite Modal (Admin & Members) + Admin-Only Delete All Invitations ----
+// ---- Open Invite Modal with Strict Profile Search & Selection ----
 openInviteModal(d){
   const grp=allGroups().find(g=>g.id===(d&&d.id?d.id:openGroupId));
   if(!grp)return toast('Open a group first');
   const myShop=getDisplayName();
   const shareText=buildGroupShareMessage(grp);
   let mode='individual';
+  let selectedUser=null;
+  let searchTimer=null;
 
   const renderInviteBody=()=>{
     const indivSection=`
       <div id="invIndivPane">
-        <label for="invIndivName">Send to individual (enter name)</label>
+        <label for="invIndivName">Send to individual (search by name)</label>
         <input id="invIndivName" placeholder="Write the person or shop name..." autocomplete="off">
-        <div class="lbl" style="margin-top:6px">Any member or Admin can send a group invite to a person or copy it for chats.</div>
+        <div id="invSearchResults" class="inv-results" style="display:none"></div>
+        <div id="invSelectedWrap"></div>
+        <div class="lbl" style="margin-top:8px">Select the exact matching profile from the list. If no one matches, no invitation will be sent.</div>
       </div>`;
     const othersSection=`
       <div id="invOthersPane" style="display:none">
@@ -1181,19 +1200,29 @@ openInviteModal(d){
         }
       }
 
-      const target=v('invIndivName').trim();
-      if(!target)return'Write the name of the person you want to invite.';
-      if(normName(target)===normName(myShop))return'That is already your own name.';
-      if((grp.memberNames||[]).some(m=>normName(m)===normName(target)))return'This person is already a member of the group.';
-      if((grp.invites||[]).some(i=>normName(i.toShop)===normName(target)&&i.status==='pending'))return'An invite is already pending for this person.';
+      const rawName=v('invIndivName').trim();
+      if(!rawName)return'Type a name to search for a Shoten user.';
+      if(!selectedUser){
+        const matches=(RT.users||[]).filter(u=>u.uid && u.uid!==RT.myUid && normName(u.username).includes(normName(rawName)));
+        if(!matches.length){
+          return'No Shoten user found with that name. No invitation will be sent.';
+        }
+        return'Please tap the exact person from the list below to avoid sending to the wrong account.';
+      }
 
-      const matchedUser=(RT.users||[]).find(u=>u.uid!==RT.myUid && normName(u.username)===normName(target))
-        || (RT.users||[]).find(u=>u.uid!==RT.myUid && normName(u.username).includes(normName(target)));
+      if(selectedUser.uid===RT.myUid)return'That is already your own account.';
+      if((grp.memberUids||[]).includes(selectedUser.uid) || (grp.memberNames||[]).some(m=>normName(m)===normName(selectedUser.username))){
+        return selectedUser.username+' is already a member of this group.';
+      }
+      if((grp.invites||[]).some(i=>i.status==='pending' && (i.toUid===selectedUser.uid || (!i.toUid && normName(i.toShop)===normName(selectedUser.username))))){
+        return'An invite is already pending for '+selectedUser.username+'.';
+      }
 
       const newInv={
         id:uid(),
-        toShop:matchedUser?matchedUser.username:target,
-        toUid:matchedUser?matchedUser.uid:null,
+        toShop:selectedUser.username,
+        toUid:selectedUser.uid,
+        toPhotoURL:selectedUser.photoURL||'',
         invitedBy:myShop,
         status:'pending',
         t:Date.now()
@@ -1208,7 +1237,7 @@ openInviteModal(d){
       if(window.shotenSendSharedInvite){
         try{await window.shotenSendSharedInvite(grp,newInv)}catch(e){console.warn(e)}
       }
-      toast(matchedUser?'Invite sent to '+newInv.toShop:'Invite created for '+newInv.toShop);
+      toast('Invite sent to '+newInv.toShop);
     }
   );
 
@@ -1216,27 +1245,146 @@ openInviteModal(d){
   const othersBtn=$('#modeOthersBtn');
   const indivPane=$('#invIndivPane');
   const othersPane=$('#invOthersPane');
+  const nameInput=$('#invIndivName');
+  const resultsBox=$('#invSearchResults');
+  const selectedWrap=$('#invSelectedWrap');
+  const errBox=$('#err');
   const mok=$('#mok');
+
+  const updateSendBtnState=()=>{
+    if(!mok)return;
+    if(mode==='others'){
+      mok.disabled=false;
+      mok.textContent='Copy & close';
+    }else{
+      mok.textContent='Send invite';
+      mok.disabled=!selectedUser;
+    }
+  };
+
+  const renderSelectedCard=()=>{
+    if(!selectedWrap)return;
+    if(!selectedUser){
+      selectedWrap.innerHTML='';
+      return;
+    }
+    const online=!!selectedUser.isOnline;
+    selectedWrap.innerHTML=`
+      <div class="inv-selected-card">
+        <div class="av-wrap" style="width:38px;height:38px">
+          <div class="av" style="width:38px;height:38px;font-size:13px">${avatarInner(selectedUser.username,selectedUser.photoURL)}</div>
+          <span class="online-dot ${online?'on':''}"></span>
+        </div>
+        <div class="inv-user-info">
+          <div class="inv-user-name">${esc(selectedUser.username)}</div>
+          <div class="inv-user-sub">Selected · ${online?'Online now':'Offline'}</div>
+        </div>
+        <button type="button" class="btn sec sm" id="invClearSel">Change</button>
+      </div>`;
+    const clr=$('#invClearSel');
+    if(clr){
+      clr.onclick=()=>{
+        selectedUser=null;
+        renderSelectedCard();
+        renderMatches(nameInput.value);
+        updateSendBtnState();
+      };
+    }
+  };
+
+  const renderMatches=(raw)=>{
+    if(!resultsBox)return;
+    const q=normName(raw);
+    if(!q){
+      resultsBox.style.display='none';
+      resultsBox.innerHTML='';
+      return;
+    }
+    const matches=(RT.users||[]).filter(u=>u.uid && u.uid!==RT.myUid && normName(u.username).includes(q));
+    resultsBox.style.display='block';
+
+    if(!matches.length){
+      resultsBox.innerHTML=`<div class="inv-empty">No person found matching "<b>${esc(raw.trim())}</b>". No invitation will be sent.</div>`;
+      return;
+    }
+
+    resultsBox.innerHTML=matches.map(u=>{
+      const online=!!u.isOnline;
+      const isSel=selectedUser && selectedUser.uid===u.uid;
+      const alreadyMember=(grp.memberUids||[]).includes(u.uid) || (grp.memberNames||[]).some(m=>normName(m)===normName(u.username));
+      const alreadyPending=(grp.invites||[]).some(i=>i.status==='pending' && (i.toUid===u.uid || (!i.toUid && normName(i.toShop)===normName(u.username))));
+      const subText=alreadyMember?'Already in group':alreadyPending?'Invite already pending':(online?'Online now':'Offline');
+      const badgeHtml=alreadyMember?bg('Member'):alreadyPending?bg('Pending','w'):(online?bg('Online'):'');
+      return `
+        <div class="inv-user-row ${isSel?'selected':''}" data-pick-uid="${esc(u.uid)}">
+          <div class="av-wrap" style="width:40px;height:40px">
+            <div class="av" style="width:40px;height:40px;font-size:13px">${avatarInner(u.username,u.photoURL)}</div>
+            <span class="online-dot ${online?'on':''}"></span>
+          </div>
+          <div class="inv-user-info">
+            <div class="inv-user-name">${esc(u.username)}</div>
+            <div class="inv-user-sub">${esc(subText)}</div>
+          </div>
+          ${badgeHtml}
+        </div>`;
+    }).join('');
+
+    resultsBox.querySelectorAll('[data-pick-uid]').forEach(row=>{
+      row.onclick=()=>{
+        const picked=matches.find(x=>x.uid===row.dataset.pickUid);
+        if(!picked)return;
+        selectedUser=picked;
+        nameInput.value=picked.username;
+        if(errBox)errBox.textContent='';
+        renderSelectedCard();
+        renderMatches(picked.username);
+        updateSendBtnState();
+      };
+    });
+  };
+
+  if(nameInput){
+    nameInput.oninput=()=>{
+      const q=nameInput.value;
+      if(selectedUser && normName(q)!==normName(selectedUser.username)){
+        selectedUser=null;
+        renderSelectedCard();
+      }
+      if(errBox)errBox.textContent='';
+      renderMatches(q);
+      updateSendBtnState();
+      clearTimeout(searchTimer);
+      searchTimer=setTimeout(async()=>{
+        if(q.trim() && window.shotenSearchUsers && navigator.onLine){
+          await window.shotenSearchUsers(q.trim());
+          if(document.body.contains(nameInput)){
+            renderMatches(nameInput.value);
+          }
+        }
+      },180);
+    };
+  }
 
   const setMode=(nextMode)=>{
     mode=nextMode;
+    if(errBox)errBox.textContent='';
     if(mode==='individual'){
       indivBtn.classList.add('on');
       othersBtn.classList.remove('on');
       indivPane.style.display='block';
       othersPane.style.display='none';
-      if(mok)mok.textContent='Send invite';
     }else{
       othersBtn.classList.add('on');
       indivBtn.classList.remove('on');
       indivPane.style.display='none';
       othersPane.style.display='block';
-      if(mok)mok.textContent='Copy & close';
     }
+    updateSendBtnState();
   };
 
   indivBtn.onclick=()=>setMode('individual');
   othersBtn.onclick=()=>setMode('others');
+  updateSendBtnState();
 
   const copyBtn=$('#copyInviteBtn');
   if(copyBtn){
@@ -1738,7 +1886,7 @@ function commV(){
           <div class="row" style="padding-top:0">
             <div class="chat-item">
               <div class="av-wrap">
-                <div class="av">${esc(initials(peer.username))}</div>
+                <div class="av">${avatarInner(peer.username,peer.photoURL)}</div>
                 <span id="rtActiveDot" class="online-dot ${online?'on':''}" title="${online?'Online':'Offline'}"></span>
               </div>
               <div>
@@ -1912,7 +2060,7 @@ function commV(){
               return `<div class="row">
                 <div class="chat-item">
                   <div class="av-wrap">
-                    <div class="av">${esc(initials(item.name))}</div>
+                    <div class="av">${avatarInner(item.name,matchedUser&&matchedUser.photoURL)}</div>
                     <span class="online-dot ${online?'on':''}" title="${online?'Online':'Offline'}"></span>
                   </div>
                   <b>${esc(item.name)}</b>
@@ -2249,6 +2397,7 @@ async function initCloud() {
       await setDoc(userDocRef, {
         uid: user.uid,
         username,
+        photoURL: user.photoURL || "",
         searchName: username.toLowerCase(),
         isOnline: !!isOnline,
         lastSeen: serverTimestamp()
@@ -2314,6 +2463,7 @@ async function initCloud() {
           await setDoc(doc(db, "users", auth.currentUser.uid), {
             uid: auth.currentUser.uid,
             username: clean,
+            photoURL: auth.currentUser.photoURL || "",
             searchName: clean.toLowerCase(),
             isOnline: document.visibilityState === "visible",
             lastSeen: serverTimestamp()
@@ -2331,6 +2481,7 @@ async function initCloud() {
             list.push({
               uid: val.uid || d.id,
               username: val.username || "Shoten User",
+              photoURL: val.photoURL || "",
               searchName: (val.searchName || val.username || "").toLowerCase(),
               isOnline: !!val.isOnline
             });
@@ -2342,6 +2493,7 @@ async function initCloud() {
           if (fresh) {
             RT.activePeer.isOnline = !!fresh.isOnline;
             RT.activePeer.username = fresh.username;
+            RT.activePeer.photoURL = fresh.photoURL || "";
             renderPeerPresence();
           }
         }
@@ -2467,6 +2619,7 @@ async function initCloud() {
             mapByUid.set(id, {
               uid: id,
               username: d.username || "Shoten User",
+              photoURL: d.photoURL || "",
               searchName: (d.searchName || d.username || "").toLowerCase(),
               isOnline: !!d.isOnline
             });
@@ -2488,6 +2641,7 @@ async function initCloud() {
             const data = snap.data() || {};
             RT.activePeer.isOnline = !!data.isOnline;
             if (data.username) RT.activePeer.username = data.username;
+            if (data.photoURL) RT.activePeer.photoURL = data.photoURL;
             renderPeerPresence();
           }
         });
