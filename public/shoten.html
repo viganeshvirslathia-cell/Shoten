@@ -2350,6 +2350,7 @@ const firebaseConfig = {
 
 let onlineListenerBound = false;
 let presenceBound = false;
+let inviteLinkHandled = false;
 
 async function initCloud() {
   const status = document.getElementById("syncStatus");
@@ -2515,16 +2516,51 @@ async function initCloud() {
         (err) => console.warn("Shared groups listener error:", err)
       );
 
-      // Live listener for incoming group invites addressed to this user
+      // FIX 1: Query ONLY by toUid (no composite index required) and filter pending in JS
       if (RT.unsubInvites) RT.unsubInvites();
       RT.unsubInvites = onSnapshot(
-        query(collection(db, "groupInvites"), where("toUid", "==", user.uid), where("status", "==", "pending")),
+        query(collection(db, "groupInvites"), where("toUid", "==", user.uid)),
         (snap) => {
-          RT.incomingInvites = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          RT.incomingInvites = snap.docs
+            .map((d) => ({ ...d.data(), id: d.id }))
+            .filter((inv) => inv.status === "pending");
           updateInboxBadge();
         },
         (err) => console.warn("Group invites listener error:", err)
       );
+
+      // FIX 2: Handle ?groupInvite=...&groupName=... links automatically
+      if (!inviteLinkHandled) {
+        inviteLinkHandled = true;
+        const params = new URLSearchParams(window.location.search);
+        const invGroupId = params.get("groupInvite");
+        const invGroupName = params.get("groupName") || "Group";
+        if (invGroupId) {
+          const cleanUrl = window.location.pathname + window.location.hash;
+          window.history.replaceState({}, document.title, cleanUrl);
+          setTimeout(() => {
+            modal(
+              "Join Group",
+              `<p>You were invited to join <b>${esc(invGroupName)}</b> on Shoten.</p>`,
+              "Join group",
+              async () => {
+                const myName = getDisplayName();
+                await updateDoc(doc(db, "communityGroups", invGroupId), {
+                  memberUids: arrayUnion(user.uid),
+                  memberNames: arrayUnion(myName),
+                  updatedAt: Date.now()
+                });
+                tab = "more";
+                sub = "comm";
+                commTab = "groups";
+                openGroupId = invGroupId;
+                if (window.shotenWatchGroupMsgs) window.shotenWatchGroupMsgs(invGroupId);
+                toast("Joined " + invGroupName + "!");
+              }
+            );
+          }, 600);
+        }
+      }
 
       window.shotenCreateSharedGroup = async (grp) => {
         await setDoc(doc(db, "communityGroups", grp.id), {
@@ -2565,14 +2601,30 @@ async function initCloud() {
         }
       };
 
+      // FIX 3: Mark invite accepted on both groupInvites and the group doc
       window.shotenAcceptSharedInvite = async (inv) => {
         const myName = getDisplayName();
         await updateDoc(doc(db, "groupInvites", inv.id), { status: "accepted" });
-        await updateDoc(doc(db, "communityGroups", inv.groupId), {
-          memberUids: arrayUnion(user.uid),
-          memberNames: arrayUnion(myName),
-          updatedAt: Date.now()
-        });
+        const grpRef = doc(db, "communityGroups", inv.groupId);
+        const grpSnap = await getDoc(grpRef);
+        if (grpSnap.exists()) {
+          const gData = grpSnap.data() || {};
+          const updatedInvites = (Array.isArray(gData.invites) ? gData.invites : []).map((x) =>
+            x.id === inv.id ? { ...x, status: "accepted" } : x
+          );
+          await updateDoc(grpRef, {
+            memberUids: arrayUnion(user.uid),
+            memberNames: arrayUnion(myName),
+            invites: updatedInvites,
+            updatedAt: Date.now()
+          });
+        } else {
+          await updateDoc(grpRef, {
+            memberUids: arrayUnion(user.uid),
+            memberNames: arrayUnion(myName),
+            updatedAt: Date.now()
+          });
+        }
       };
 
       window.shotenWatchGroupMsgs = (groupId) => {
