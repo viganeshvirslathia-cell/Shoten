@@ -2540,7 +2540,8 @@ async function initCloud() {
           (err) => {
        console.warn("Group invites listener error:", err);
        toast("Read error: " + (err?.code || err?.message || "unknown"));
-     }
+    });
+
 
       // FIX 2: Handle ?groupInvite=...&groupName=... links automatically
       if (!inviteLinkHandled) {
