@@ -2537,8 +2537,10 @@ async function initCloud() {
        RT.incomingInvites = pending;
        updateInboxBadge();
      },
-     (err) => console.warn("Group invites listener error:", err)
-   );
+          (err) => {
+       console.warn("Group invites listener error:", err);
+       toast("Read error: " + (err?.code || err?.message || "unknown"));
+     }
 
       // FIX 2: Handle ?groupInvite=...&groupName=... links automatically
       if (!inviteLinkHandled) {
@@ -2588,30 +2590,36 @@ async function initCloud() {
           updatedAt: Date.now()
         }, { merge: true });
       };
+   window.shotenSendSharedInvite = async (grp, inv) => {
+     try {
+       await setDoc(doc(db, "communityGroups", grp.id), {
+         ...grp,
+         memberUids: Array.from(new Set([...(grp.memberUids || []), user.uid])),
+         adminUid: grp.adminUid || user.uid,
+         updatedAt: Date.now()
+       }, { merge: true });
 
-      window.shotenSendSharedInvite = async (grp, inv) => {
-        await setDoc(doc(db, "communityGroups", grp.id), {
-          ...grp,
-          memberUids: Array.from(new Set([...(grp.memberUids || []), user.uid])),
-          adminUid: grp.adminUid || user.uid,
-          updatedAt: Date.now()
-        }, { merge: true });
-
-        if (inv.toUid) {
-          await setDoc(doc(db, "groupInvites", inv.id), {
-            id: inv.id,
-            groupId: grp.id,
-            groupName: grp.name,
-            fromUid: user.uid,
-            fromName: getDisplayName(),
-            toUid: inv.toUid,
-            toName: inv.toShop,
-            status: "pending",
-            createdAtMs: Date.now()
-          });
-        }
-      };
-
+       if (inv.toUid) {
+         await setDoc(doc(db, "groupInvites", inv.id), {
+           id: inv.id,
+           groupId: grp.id,
+           groupName: grp.name,
+           fromUid: user.uid,
+           fromName: getDisplayName(),
+           toUid: inv.toUid,
+           toName: inv.toShop,
+           status: "pending",
+           createdAtMs: Date.now()
+         });
+         toast("Saved invite for " + inv.toShop);
+       } else {
+         toast("MISSING toUid for " + (inv.toShop || "user"));
+       }
+     } catch (err) {
+       toast("Write error: " + (err?.code || err?.message || "unknown"));
+     }
+   };
+      
       // FIX 3: Mark invite accepted on both groupInvites and the group doc
         window.shotenAcceptSharedInvite = async (inv) => {
         const myName = getDisplayName();
