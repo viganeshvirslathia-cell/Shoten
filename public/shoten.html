@@ -2517,17 +2517,28 @@ async function initCloud() {
       );
 
       // FIX 1: Query ONLY by toUid (no composite index required) and filter pending in JS
-      if (RT.unsubInvites) RT.unsubInvites();
-      RT.unsubInvites = onSnapshot(
-        query(collection(db, "groupInvites"), where("toUid", "==", user.uid)),
-        (snap) => {
-          RT.incomingInvites = snap.docs
-            .map((d) => ({ ...d.data(), id: d.id }))
-            .filter((inv) => inv.status === "pending");
-          updateInboxBadge();
-        },
-        (err) => console.warn("Group invites listener error:", err)
-      );
+         let seenInviteIds = new Set();
+
+   if (RT.unsubInvites) RT.unsubInvites();
+   RT.unsubInvites = onSnapshot(
+     query(collection(db, "groupInvites"), where("toUid", "==", user.uid)),
+     (snap) => {
+       const pending = snap.docs
+         .map((d) => ({ ...d.data(), id: d.id }))
+         .filter((inv) => inv.status === "pending");
+
+       pending.forEach((inv) => {
+         if (!seenInviteIds.has(inv.id)) {
+           seenInviteIds.add(inv.id);
+           toast(`New invite: ${inv.groupName || "Group"} from ${inv.fromName || "someone"}`);
+         }
+       });
+
+       RT.incomingInvites = pending;
+       updateInboxBadge();
+     },
+     (err) => console.warn("Group invites listener error:", err)
+   );
 
       // FIX 2: Handle ?groupInvite=...&groupName=... links automatically
       if (!inviteLinkHandled) {
@@ -2602,30 +2613,46 @@ async function initCloud() {
       };
 
       // FIX 3: Mark invite accepted on both groupInvites and the group doc
-      window.shotenAcceptSharedInvite = async (inv) => {
+        window.shotenAcceptSharedInvite = async (inv) => {
         const myName = getDisplayName();
-        await updateDoc(doc(db, "groupInvites", inv.id), { status: "accepted" });
+        await setDoc(doc(db, "groupInvites", inv.id), { status: "accepted" }, { merge: true });
+
         const grpRef = doc(db, "communityGroups", inv.groupId);
         const grpSnap = await getDoc(grpRef);
+
         if (grpSnap.exists()) {
           const gData = grpSnap.data() || {};
           const updatedInvites = (Array.isArray(gData.invites) ? gData.invites : []).map((x) =>
             x.id === inv.id ? { ...x, status: "accepted" } : x
           );
-          await updateDoc(grpRef, {
+          await setDoc(grpRef, {
             memberUids: arrayUnion(user.uid),
             memberNames: arrayUnion(myName),
             invites: updatedInvites,
             updatedAt: Date.now()
-          });
+          }, { merge: true });
         } else {
-          await updateDoc(grpRef, {
-            memberUids: arrayUnion(user.uid),
-            memberNames: arrayUnion(myName),
+          await setDoc(grpRef, {
+            id: inv.groupId,
+            name: inv.groupName || "Group",
+            adminUid: inv.fromUid || null,
+            adminShop: inv.fromName || "Admin",
+            memberUids: [inv.fromUid, user.uid].filter(Boolean),
+            memberNames: [inv.fromName, myName].filter(Boolean),
+            invites: [{
+              id: inv.id,
+              toShop: myName,
+              toUid: user.uid,
+              invitedBy: inv.fromName || "",
+              status: "accepted",
+              t: Date.now()
+            }],
+            messages: [],
             updatedAt: Date.now()
-          });
+          }, { merge: true });
         }
       };
+
 
       window.shotenWatchGroupMsgs = (groupId) => {
         if (RT.unsubGroupMsgs) { RT.unsubGroupMsgs(); RT.unsubGroupMsgs = null; }
