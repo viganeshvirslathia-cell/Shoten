@@ -649,6 +649,89 @@ onAuthStateChanged(auth, (user) => {
     window.handleAfterSplash();
   }
 });
+  const db = getFirestore(firebaseApp);
+
+  const shotenChat = {
+    async ensureChat(chatId, members) {
+      const unreadCount = Object.fromEntries(members.map((u) => [u, 0]));
+      await setDoc(
+        doc(db, "chats", chatId),
+        { members, unreadCount, updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+    },
+    watchInbox(uid, cb) {
+      const q = query(
+        collection(db, "chats"),
+        where("members", "array-contains", uid),
+        orderBy("updatedAt", "desc")
+      );
+      return onSnapshot(q, (snap) => {
+        let totalUnread = 0;
+        const chats = snap.docs.map((d) => {
+          const data = d.data();
+          const unread = data.unreadCount?.[uid] ?? 0;
+          totalUnread += unread;
+          return { id: d.id, ...data, unread };
+        });
+        if ("setAppBadge" in navigator) {
+          totalUnread > 0
+            ? navigator.setAppBadge(totalUnread).catch(() => {})
+            : navigator.clearAppBadge().catch(() => {});
+        }
+        cb({ chats, totalUnread });
+      });
+    },
+    watchMessages(chatId, cb) {
+      const q = query(
+        collection(db, "chats", chatId, "messages"),
+        orderBy("createdAt", "asc")
+      );
+      return onSnapshot(q, (snap) =>
+        cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
+      );
+    },
+    async sendMessage(chatId, senderId, recipientUids, text) {
+      const clean = text.trim();
+      if (!clean) return;
+      await addDoc(collection(db, "chats", chatId, "messages"), {
+        senderId,
+        text: clean,
+        createdAt: serverTimestamp(),
+      });
+      const updates = {
+        lastMessage: clean,
+        lastSenderId: senderId,
+        updatedAt: serverTimestamp(),
+        [`unreadCount.${senderId}`]: 0,
+      };
+      for (const uid of recipientUids) {
+        if (uid !== senderId) updates[`unreadCount.${uid}`] = increment(1);
+      }
+      await updateDoc(doc(db, "chats", chatId), updates);
+    },
+    async markChatRead(chatId, uid) {
+      await updateDoc(doc(db, "chats", chatId), { [`unreadCount.${uid}`]: 0 });
+    },
+  };
+
+  window.shotenChat = shotenChat;
+
+  let stopInbox = null;
+  onAuthStateChanged(auth, (user) => {
+    if (stopInbox) {
+      stopInbox();
+      stopInbox = null;
+    }
+    if (!user) return;
+
+    stopInbox = shotenChat.watchInbox(user.uid, ({ chats, totalUnread }) => {
+      window.shotenUnreadTotal = totalUnread;
+      window.dispatchEvent(
+        new CustomEvent("shoten:inbox", { detail: { chats, totalUnread } })
+      );
+    });
+  });
 
 </script>
 </body>
