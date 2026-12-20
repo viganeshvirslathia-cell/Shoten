@@ -76,6 +76,9 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .empty{text-align:center;color:var(--mut);padding:24px 8px}
 #modal{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:20}#modal.on{display:flex}
 #modal>div{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px;max-height:90vh;overflow:auto}
+#shoten-msg-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:28;align-items:center;justify-content:center;padding:16px}
+#shoten-msg-modal.on{display:flex}
+#shoten-msg-modal>div{width:100%;max-width:360px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 14px 36px rgba(0,0,0,.35)}
 .err{color:var(--rust);font-size:13px;min-height:18px;margin:8px 0}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%}#toast.on{opacity:1}
 .bub{padding:10px 14px;border-radius:14px;margin:6px 0;max-width:88%}.q{background:var(--or);color:#fff;margin-left:auto}.a{background:var(--card);border:1px solid var(--line)}
@@ -83,7 +86,6 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .chat-scroll{max-height:260px;overflow:auto;padding:4px 0}
 .admin-log-item{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mut);padding:6px 8px;background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:6px}
 
-/* Invite user search results picker */
 .inv-results{margin-top:8px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .inv-user-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s}
 .inv-user-row:last-child{border-bottom:0}
@@ -95,7 +97,6 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .inv-selected-card{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--teal);background:#2c7a6714}
 .inv-empty{padding:14px 12px;text-align:center;font-size:13px;color:var(--mut)}
 
-/* Group member long-press / context menu */
 .member-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;border-radius:8px;padding:10px 6px}
 .member-row:active{background:var(--card)}
 .ctx-backdrop{position:fixed;inset:0;z-index:24;background:transparent}
@@ -138,8 +139,22 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 </header>
 <main id="app"></main>
 <nav id="nav"></nav><div id="modal"></div><div id="ctxLayer"></div><div id="toast" role="status"></div>
+
+<!-- In-app new message popup modal -->
+<div id="shoten-msg-modal" role="dialog" aria-modal="true" aria-labelledby="shoten-msg-title">
+  <div>
+    <div id="shoten-msg-title" style="font-weight:700;font-size:16px;margin-bottom:8px;">New Message</div>
+    <div id="shoten-msg-sender" style="font-weight:600;font-size:14px;margin-bottom:6px;color:var(--or);"></div>
+    <div id="shoten-msg-body" style="background:var(--bg);border:1px solid var(--line);padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:14px;word-break:break-word;"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button id="shoten-msg-close" class="btn sec sm" type="button">Close</button>
+      <button id="shoten-msg-open" class="btn sm" type="button">Go to Chat</button>
+    </div>
+  </div>
+</div>
+
 <script>
-const ADMIN_LOG_TTL_MS = 45 * 60 * 1000; // 45 minutes auto-expiry for admin invite/remove logs
+const ADMIN_LOG_TTL_MS = 45 * 60 * 1000;
 
 const LANGUAGES = {
   en: "English",
@@ -341,6 +356,7 @@ function translatePage() {
 
       if (!parent ||
           ["SCRIPT", "STYLE", "INPUT", "TEXTAREA"].includes(parent.tagName) ||
+          parent.closest("#shoten-msg-modal") !== null ||
           (parent.closest("#modal") === null &&
           parent.closest("#app") === null &&
           parent.closest("header") === null &&
@@ -502,7 +518,7 @@ function normalizeState(raw){
 let S;
 try{S=normalizeState(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=seed()}
 
-// ---- real-time community bridge state ----
+// ---- real-time community & notification badge state ----
 const RT={
   myUid:null,
   users:[],
@@ -511,6 +527,9 @@ const RT={
   sharedGroups:[],
   groupMessages:[],
   incomingInvites:[],
+  seenMessageIds:new Set(),
+  seenGroupMessageIds:new Set(),
+  lastUnreadCount:0,
   unsubUsers:null,
   unsubPeer:null,
   unsubMsgs:null,
@@ -519,6 +538,97 @@ const RT={
   unsubInvites:null,
   searchTimer:null
 };
+
+let activeChatMessage = null;
+
+async function syncAppBadge(unreadCount) {
+  const count = Math.max(0, Number(unreadCount) || 0);
+  RT.lastUnreadCount = count;
+
+  if ('setAppBadge' in navigator) {
+    try {
+      if (count > 0) {
+        await navigator.setAppBadge(count);
+      } else {
+        await navigator.clearAppBadge();
+      }
+    } catch (_) {}
+  }
+
+  if (navigator.serviceWorker?.controller) {
+    try {
+      navigator.serviceWorker.controller.postMessage({
+        type: 'SET_BADGE',
+        count
+      });
+    } catch (_) {}
+  }
+}
+
+function showInAppMessagePopup(msg) {
+  const modalEl = $('#shoten-msg-modal');
+  const senderEl = $('#shoten-msg-sender');
+  const bodyEl = $('#shoten-msg-body');
+  if (!modalEl || !senderEl || !bodyEl) return;
+
+  activeChatMessage = msg;
+  senderEl.textContent = msg.senderName || msg.shopName || 'Person A';
+  bodyEl.textContent = msg.text || '';
+  modalEl.classList.add('on');
+}
+
+function openChatForMessage(msg) {
+  if (!msg) return;
+  if (msg.groupId) {
+    tab = 'more';
+    sub = 'comm';
+    commTab = 'groups';
+    openGroupId = msg.groupId;
+    if (window.shotenWatchGroupMsgs) window.shotenWatchGroupMsgs(msg.groupId);
+    render();
+    return;
+  }
+  if (msg.senderId && msg.senderId !== RT.myUid) {
+    tab = 'more';
+    sub = 'comm';
+    commTab = 'chats';
+    act.openRtChat({ uid: msg.senderId, name: msg.senderName || 'Person A' });
+  }
+}
+
+function handleMessagesUpdate(messages, opts = {}) {
+  const list = Array.isArray(messages) ? messages : [];
+  const isGroup = !!opts.isGroup;
+  const seenSet = isGroup ? RT.seenGroupMessageIds : RT.seenMessageIds;
+  const incoming = list.filter(m => m && m.senderId && m.senderId !== RT.myUid);
+
+  const pendingInvites = (RT.incomingInvites || []).filter(i => i.status === 'pending').length;
+  const unreadTotal = Math.max(pendingInvites, RT.lastUnreadCount, incoming.length);
+  syncAppBadge(unreadTotal);
+
+  const newest = incoming.find(m => m.id && !seenSet.has(m.id));
+  list.forEach(m => {
+    if (m && m.id) seenSet.add(m.id);
+  });
+
+  if (newest && document.visibilityState === 'visible') {
+    showInAppMessagePopup({
+      ...newest,
+      groupId: opts.groupId || newest.groupId || null
+    });
+  }
+}
+
+$('#shoten-msg-close')?.addEventListener('click', () => {
+  $('#shoten-msg-modal')?.classList.remove('on');
+});
+
+$('#shoten-msg-open')?.addEventListener('click', () => {
+  $('#shoten-msg-modal')?.classList.remove('on');
+  if (activeChatMessage) {
+    openChatForMessage(activeChatMessage);
+  }
+});
 
 function getDisplayName(){
   const n=(S.shop&&S.shop.name||'').trim();
@@ -535,6 +645,7 @@ function updateInboxBadge(){
   }else{
     badge.classList.remove('on');
   }
+  syncAppBadge(count);
 }
 
 const save = () => {
@@ -601,7 +712,6 @@ window.addEventListener("offline", () => {
   status.style.color = "#DD5F2C";
 });
 
-// ---- business logic (single source of truth) ----
 const saleSplits=s=>{
   if(s.splits&&typeof s.splits==='object'){
     const cash=+s.splits.cash||0,upi=+s.splits.upi||0,card=+s.splits.card||0,bank=+s.splits.bank||0,udhaar=+s.splits.udhaar||0;
@@ -662,7 +772,6 @@ points:()=>{
 },
 findCust:n=>S.customers.find(c=>c.name.trim().toLowerCase()===n.trim().toLowerCase())};
 
-// ---- ui state ----
 let tab='home',sub=null,cart=[],pm='Cash',splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0},busy=false,openIds={},ask=[];
 let commTab='chats',commQuery='',chatWith=null,openGroupId=null,removeMemberMode=false;
 const IC={home:'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',book:'M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM9 8h6',more:'M5 12h.01M12 12h.01M19 12h.01'};
@@ -690,7 +799,6 @@ function modal(title,body,okLabel,fn,opts={}){
 }
 const v=id=>{const el=$('#'+id);return el?el.value:''};
 
-// ---- group moderation & invite helpers ----
 function isGroupMainAdmin(grp,name){
   if(grp.adminUid && RT.myUid && normName(name)===normName(getDisplayName())) return grp.adminUid===RT.myUid;
   return normName(grp.adminShop)===normName(name);
@@ -777,7 +885,6 @@ function openMemberCtxMenu(memberName,x,y){
     </div>`;
 }
 
-// ---- long-press & right-click bindings for group members ----
 let lpTimer=null,lpMoved=false;
 document.addEventListener('touchstart',e=>{
   const row=e.target.closest('.member-row');
@@ -802,7 +909,6 @@ document.addEventListener('contextmenu',e=>{
   openMemberCtxMenu(row.dataset.member,e.clientX,e.clientY);
 });
 
-// ---- real-time chat helpers ----
 function renderSearchMatches(){
   const box=$('#rtUserMatches');
   if(!box)return;
@@ -879,7 +985,6 @@ function renderPeerPresence(){
   label.textContent=online?'Online now · Real-time chat':'Offline';
 }
 
-// ---- forms ----
 const F={
 product(){modal('Add product',fld('n','Product name')+fld('c','Purchase price (₹)','number','','min=0 step=any inputmode=decimal')+fld('p','Selling price (₹)','number','','min=0 step=any inputmode=decimal')+fld('s','Opening stock','number','0','min=0 step=any inputmode=decimal')+fld('m','Low-stock alert at','number','5','min=0 step=any inputmode=decimal'),'Save',()=>{
  const n=v('n').trim(),c=num(v('c')),p=num(v('p')),s=num(v('s')),m=num(v('m'));if(!n)return'Enter a product name.';if(S.products.some(x=>x.name.toLowerCase()===n.toLowerCase()))return'This product already exists.';
@@ -973,7 +1078,6 @@ assignCategory(){
   );
 }};
 
-// ---- billing ----
 const cartTotal=()=>cart.reduce((a,i)=>a+i.qty*i.price,0);
 const splitSum=()=>['cash','upi','card','bank','udhaar'].reduce((a,k)=>a+(+splitVal[k]||0),0);
 function syncSplitInputsFromState(){
@@ -1138,7 +1242,6 @@ closeGroup(){
 closeCtx(){closeCtxMenu()},
 toggleRemoveMember(){removeMemberMode=!removeMemberMode;render()},
 
-// ---- Open Invite Modal with Strict Profile Search & Selection ----
 openInviteModal(d){
   const grp=allGroups().find(g=>g.id===(d&&d.id?d.id:openGroupId));
   if(!grp)return toast('Open a group first');
@@ -1539,7 +1642,11 @@ ctxReportMember(d){
   if(!grp)return;
   const target=d.name;
   const myShop=getDisplayName();
-  if(normName(target)===normName(myShop))return;
+  if(normName(target)===normName(myShop)){
+    comm.reportPenalty=(+comm.reportPenalty||0)+5;
+    save();render();
+    return toast('Self-report penalty applied');
+  }
   const key=normName(target);
   if(!grp.reports)grp.reports={};
   if(!grp.banCount)grp.banCount={};
@@ -1547,9 +1654,6 @@ ctxReportMember(d){
   if(!Array.isArray(grp.permBanned))grp.permBanned=[];
 
   grp.reports[key]=(+grp.reports[key]||0)+1;
-  if(normName(target)===normName(myShop)){
-    comm.reportPenalty=(+comm.reportPenalty||0)+5;
-  }
 
   if(grp.reports[key]>=3){
     grp.reports[key]=0;
@@ -1685,6 +1789,7 @@ resetAll(){
       RT.messages=[];
       if(RT.unsubPeer){RT.unsubPeer();RT.unsubPeer=null}
       if(RT.unsubMsgs){RT.unsubMsgs();RT.unsubMsgs=null}
+      syncAppBadge(0);
       toast('All data deleted');
     }
   );
@@ -1775,7 +1880,6 @@ document.addEventListener('keydown',e=>{
   else if(e.target.id==='commSearchInput'){e.preventDefault();act.openChatFromInput()}
 });
 
-// ---- views ----
 const bg=(t,c='')=>`<span class="badge ${c}">${t}</span>`;
 const card=(l,val,c='')=>`<div class="card"><div class="lbl">${l}</div><div class="mid ${c}">${val}</div></div>`;
 function res(q=''){const el=$('#res');if(!el)return;const l=S.products.filter(p=>p.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -2292,7 +2396,6 @@ function render(){
   translatePage();
 }
 
-// Refresh admin log expiry every minute if viewing a group
 setInterval(()=>{
   if(tab==='more'&&sub==='comm'&&commTab==='groups'&&openGroupId){
     render();
@@ -2472,7 +2575,6 @@ async function initCloud() {
         } catch (e) {}
       };
 
-      // Live directory of logged-in Shoten users
       if (RT.unsubUsers) RT.unsubUsers();
       RT.unsubUsers = onSnapshot(collection(db, "users"), (snap) => {
         const list = [];
@@ -2503,7 +2605,6 @@ async function initCloud() {
         console.warn("Users listener error:", err);
       });
 
-      // Live listener for shared groups where this user is a member
       if (RT.unsubGroups) RT.unsubGroups();
       RT.unsubGroups = onSnapshot(
         query(collection(db, "communityGroups"), where("memberUids", "array-contains", user.uid)),
@@ -2516,34 +2617,32 @@ async function initCloud() {
         (err) => console.warn("Shared groups listener error:", err)
       );
 
-      // FIX 1: Query ONLY by toUid (no composite index required) and filter pending in JS
-         let seenInviteIds = new Set();
+      let seenInviteIds = new Set();
 
-   if (RT.unsubInvites) RT.unsubInvites();
-   RT.unsubInvites = onSnapshot(
-     query(collection(db, "groupInvites"), where("toUid", "==", user.uid)),
-     (snap) => {
-       const pending = snap.docs
-         .map((d) => ({ ...d.data(), id: d.id }))
-         .filter((inv) => inv.status === "pending");
+      if (RT.unsubInvites) RT.unsubInvites();
+      RT.unsubInvites = onSnapshot(
+        query(collection(db, "groupInvites"), where("toUid", "==", user.uid)),
+        (snap) => {
+          const pending = snap.docs
+            .map((d) => ({ ...d.data(), id: d.id }))
+            .filter((inv) => inv.status === "pending");
 
-       pending.forEach((inv) => {
-         if (!seenInviteIds.has(inv.id)) {
-           seenInviteIds.add(inv.id);
-           toast(`New invite: ${inv.groupName || "Group"} from ${inv.fromName || "someone"}`);
-         }
-       });
+          pending.forEach((inv) => {
+            if (!seenInviteIds.has(inv.id)) {
+              seenInviteIds.add(inv.id);
+              toast(`New invite: ${inv.groupName || "Group"} from ${inv.fromName || "someone"}`);
+            }
+          });
 
-       RT.incomingInvites = pending;
-       updateInboxBadge();
-     },
-          (err) => {
-       console.warn("Group invites listener error:", err);
-       toast("Read error: " + (err?.code || err?.message || "unknown"));
-    });
+          RT.incomingInvites = pending;
+          updateInboxBadge();
+        },
+        (err) => {
+          console.warn("Group invites listener error:", err);
+          toast("Read error: " + (err?.code || err?.message || "unknown"));
+        }
+      );
 
-
-      // FIX 2: Handle ?groupInvite=...&groupName=... links automatically
       if (!inviteLinkHandled) {
         inviteLinkHandled = true;
         const params = new URLSearchParams(window.location.search);
@@ -2591,38 +2690,38 @@ async function initCloud() {
           updatedAt: Date.now()
         }, { merge: true });
       };
-   window.shotenSendSharedInvite = async (grp, inv) => {
-     try {
-       await setDoc(doc(db, "communityGroups", grp.id), {
-         ...grp,
-         memberUids: Array.from(new Set([...(grp.memberUids || []), user.uid])),
-         adminUid: grp.adminUid || user.uid,
-         updatedAt: Date.now()
-       }, { merge: true });
 
-       if (inv.toUid) {
-         await setDoc(doc(db, "groupInvites", inv.id), {
-           id: inv.id,
-           groupId: grp.id,
-           groupName: grp.name,
-           fromUid: user.uid,
-           fromName: getDisplayName(),
-           toUid: inv.toUid,
-           toName: inv.toShop,
-           status: "pending",
-           createdAtMs: Date.now()
-         });
-         toast("Saved invite for " + inv.toShop);
-       } else {
-         toast("MISSING toUid for " + (inv.toShop || "user"));
-       }
-     } catch (err) {
-       toast("Write error: " + (err?.code || err?.message || "unknown"));
-     }
-   };
-      
-      // FIX 3: Mark invite accepted on both groupInvites and the group doc
-        window.shotenAcceptSharedInvite = async (inv) => {
+      window.shotenSendSharedInvite = async (grp, inv) => {
+        try {
+          await setDoc(doc(db, "communityGroups", grp.id), {
+            ...grp,
+            memberUids: Array.from(new Set([...(grp.memberUids || []), user.uid])),
+            adminUid: grp.adminUid || user.uid,
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          if (inv.toUid) {
+            await setDoc(doc(db, "groupInvites", inv.id), {
+              id: inv.id,
+              groupId: grp.id,
+              groupName: grp.name,
+              fromUid: user.uid,
+              fromName: getDisplayName(),
+              toUid: inv.toUid,
+              toName: inv.toShop,
+              status: "pending",
+              createdAtMs: Date.now()
+            });
+            toast("Saved invite for " + inv.toShop);
+          } else {
+            toast("MISSING toUid for " + (inv.toShop || "user"));
+          }
+        } catch (err) {
+          toast("Write error: " + (err?.code || err?.message || "unknown"));
+        }
+      };
+
+      window.shotenAcceptSharedInvite = async (inv) => {
         const myName = getDisplayName();
         await setDoc(doc(db, "groupInvites", inv.id), { status: "accepted" }, { merge: true });
 
@@ -2662,7 +2761,6 @@ async function initCloud() {
         }
       };
 
-
       window.shotenWatchGroupMsgs = (groupId) => {
         if (RT.unsubGroupMsgs) { RT.unsubGroupMsgs(); RT.unsubGroupMsgs = null; }
         const qRef = query(
@@ -2670,7 +2768,8 @@ async function initCloud() {
           orderBy("createdAtMs", "asc")
         );
         RT.unsubGroupMsgs = onSnapshot(qRef, (snap) => {
-          RT.groupMessages = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          RT.groupMessages = snap.docs.map((d) => ({ id: d.id, groupId, ...d.data() }));
+          handleMessagesUpdate(RT.groupMessages, { isGroup: true, groupId });
           renderGroupMessages();
         }, (err) => console.warn("Group messages listener error:", err));
       };
@@ -2689,7 +2788,6 @@ async function initCloud() {
         });
       };
 
-      // Prefix search helper for similar usernames
       window.shotenSearchUsers = async (rawQuery) => {
         const qText = (rawQuery || "").trim().toLowerCase();
         if (!qText) return;
@@ -2719,7 +2817,6 @@ async function initCloud() {
         }
       };
 
-      // Watch selected user's green dot + real-time 1-on-1 messages
       window.shotenWatchPeer = (targetUid) => {
         if (RT.unsubPeer) { RT.unsubPeer(); RT.unsubPeer = null; }
         if (RT.unsubMsgs) { RT.unsubMsgs(); RT.unsubMsgs = null; }
@@ -2751,6 +2848,7 @@ async function initCloud() {
               createdAt: m.createdAtMs || Date.now()
             };
           });
+          handleMessagesUpdate(RT.messages, { isGroup: false });
           renderRtMessages();
         });
       };
