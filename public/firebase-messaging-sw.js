@@ -19,13 +19,13 @@ messaging.onBackgroundMessage((payload) => {
 
   self.registration.showNotification(title, {
     body,
-    icon: "/icons/icon-192.png",
-    badge: "/icons/badge-72.png",
+    icon: "/shoten-logo-192x192.png",
+    badge: "/shoten-logo-192x192.png",
     tag: chatId || "shoten-chat",
     renotify: true,
     data: { chatId }
   });
-});
+
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
