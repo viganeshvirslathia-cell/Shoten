@@ -140,15 +140,17 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 <main id="app"></main>
 <nav id="nav"></nav><div id="modal"></div><div id="ctxLayer"></div><div id="toast" role="status"></div>
 
-<!-- In-app new message popup modal -->
+<!-- In-app new message popup modal with quick reply -->
 <div id="shoten-msg-modal" role="dialog" aria-modal="true" aria-labelledby="shoten-msg-title">
   <div>
     <div id="shoten-msg-title" style="font-weight:700;font-size:16px;margin-bottom:8px;">New Message</div>
     <div id="shoten-msg-sender" style="font-weight:600;font-size:14px;margin-bottom:6px;color:var(--or);"></div>
-    <div id="shoten-msg-body" style="background:var(--bg);border:1px solid var(--line);padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:14px;word-break:break-word;"></div>
-    <div style="display:flex;gap:10px;justify-content:flex-end;">
+    <div id="shoten-msg-body" style="background:var(--bg);border:1px solid var(--line);padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:10px;word-break:break-word;"></div>
+    <input id="shoten-msg-quick-input" placeholder="Quick reply..." autocomplete="off" style="margin-bottom:12px;">
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
       <button id="shoten-msg-close" class="btn sec sm" type="button">Close</button>
-      <button id="shoten-msg-open" class="btn sm" type="button">Go to Chat</button>
+      <button id="shoten-msg-open" class="btn sec sm" type="button">Go to Chat</button>
+      <button id="shoten-msg-quick-send" class="btn sm" type="button">Send</button>
     </div>
   </div>
 </div>
@@ -206,7 +208,7 @@ const TRANSLATIONS = {
   ],
   "Saved on this device — waiting to sync": [
     "Saved on this device — waiting to sync", "इस डिवाइस पर सहेजा गया — सिंक की प्रतीक्षा है",
-    "اس ڈیوائس پر محفوظ — ہم آہنگی کا انتظار ہے", "এই ডিভাইসে সংরক্ষিত — সিঙ্কের অপেক্ষায়",
+    "اس ڈیوائس پر محفوظ — ہم آنگی کا انتظار ہے", "এই ডিভাইসে সংরক্ষিত — সিঙ্কের অপেক্ষায়",
     "పరికరంలో సేవ్ చేయబడింది — సమకాలీకరణ కోసం వేచి ఉంది", "डिव्हाइसवर सेव्ह केले — सिंकची प्रतीक्षा आहे",
     "சாதனத்தில் சேமிக்கப்பட்டது — ஒத்திசைக்க காத்திருக்கிறது", "ડિવાઇસ પર સાચવેલ છે — સિંક થવાની રાહ જુએ છે"
   ],
@@ -569,12 +571,15 @@ function showInAppMessagePopup(msg) {
   const modalEl = $('#shoten-msg-modal');
   const senderEl = $('#shoten-msg-sender');
   const bodyEl = $('#shoten-msg-body');
+  const quickInput = $('#shoten-msg-quick-input');
   if (!modalEl || !senderEl || !bodyEl) return;
 
   activeChatMessage = msg;
   senderEl.textContent = msg.senderName || msg.shopName || 'Person A';
   bodyEl.textContent = msg.text || '';
+  if (quickInput) quickInput.value = '';
   modalEl.classList.add('on');
+  setTimeout(() => quickInput?.focus(), 50);
 }
 
 function openChatForMessage(msg) {
@@ -627,6 +632,43 @@ $('#shoten-msg-open')?.addEventListener('click', () => {
   $('#shoten-msg-modal')?.classList.remove('on');
   if (activeChatMessage) {
     openChatForMessage(activeChatMessage);
+  }
+});
+
+async function sendQuickReplyFromPopup() {
+  const input = $('#shoten-msg-quick-input');
+  const sendBtn = $('#shoten-msg-quick-send');
+  const text = (input?.value || '').trim();
+  const msg = activeChatMessage;
+  if (!text || !msg) return;
+
+  if (sendBtn) sendBtn.disabled = true;
+  try {
+    if (msg.groupId && window.shotenSendSharedGroupMessage) {
+      await window.shotenSendSharedGroupMessage(msg.groupId, text);
+    } else if (msg.senderId && window.shotenSendRealMessage) {
+      await window.shotenSendRealMessage(msg.senderId, text);
+    } else {
+      toast('Connect to internet to reply');
+      return;
+    }
+
+    if (input) input.value = '';
+    $('#shoten-msg-modal')?.classList.remove('on');
+    toast('Reply sent');
+  } catch (e) {
+    console.error(e);
+    toast('Could not send reply');
+  } finally {
+    if (sendBtn) sendBtn.disabled = false;
+  }
+}
+
+$('#shoten-msg-quick-send')?.addEventListener('click', sendQuickReplyFromPopup);
+$('#shoten-msg-quick-input')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    sendQuickReplyFromPopup();
   }
 });
 
