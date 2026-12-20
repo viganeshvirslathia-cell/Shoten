@@ -79,6 +79,8 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 #shoten-msg-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:28;align-items:center;justify-content:center;padding:16px}
 #shoten-msg-modal.on{display:flex}
 #shoten-msg-modal>div{width:100%;max-width:360px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 14px 36px rgba(0,0,0,.35)}
+#shoten-top-banner{display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;z-index:26;background:var(--hd);color:var(--hdt);border:1px solid var(--or);border-radius:14px;padding:10px 12px;box-shadow:0 12px 28px rgba(0,0,0,.45);align-items:center;gap:10px}
+#shoten-top-banner.on{display:flex}
 .err{color:var(--rust);font-size:13px;min-height:18px;margin:8px 0}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%}#toast.on{opacity:1}
 .bub{padding:10px 14px;border-radius:14px;margin:6px 0;max-width:88%}.q{background:var(--or);color:#fff;margin-left:auto}.a{background:var(--card);border:1px solid var(--line)}
@@ -137,10 +139,21 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
     </div>
   </div>
 </header>
+
+<!-- Global non-blocking notification banner (visible on Home, Bill, Stock, Khata, etc.) -->
+<div id="shoten-top-banner" role="button" tabindex="0" aria-label="Open new message">
+  <div id="shoten-banner-open" style="flex:1;min-width:0;cursor:pointer;">
+    <div id="shoten-banner-meta" style="font-size:12px;font-weight:700;color:var(--or);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+    <div id="shoten-banner-text" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+  </div>
+  <button id="shoten-banner-reply" class="btn sm" type="button">Reply</button>
+  <button id="shoten-banner-dismiss" class="btn sec sm" type="button" style="color:var(--hdt);border-color:#F7E7CF44;">✕</button>
+</div>
+
 <main id="app"></main>
 <nav id="nav"></nav><div id="modal"></div><div id="ctxLayer"></div><div id="toast" role="status"></div>
 
-<!-- In-app new message popup modal with quick reply -->
+<!-- Quick-reply popup modal (opened on demand via Reply button) -->
 <div id="shoten-msg-modal" role="dialog" aria-modal="true" aria-labelledby="shoten-msg-title">
   <div>
     <div id="shoten-msg-title" style="font-weight:700;font-size:16px;margin-bottom:8px;">New Message</div>
@@ -359,6 +372,7 @@ function translatePage() {
       if (!parent ||
           ["SCRIPT", "STYLE", "INPUT", "TEXTAREA"].includes(parent.tagName) ||
           parent.closest("#shoten-msg-modal") !== null ||
+          parent.closest("#shoten-top-banner") !== null ||
           (parent.closest("#modal") === null &&
           parent.closest("#app") === null &&
           parent.closest("header") === null &&
@@ -531,6 +545,11 @@ const RT={
   incomingInvites:[],
   seenMessageIds:new Set(),
   seenGroupMessageIds:new Set(),
+  groupMsgUnsubs:new Map(),
+  initializedGroups:new Set(),
+  dmInboxUnsubs:new Map(),
+  initializedDmChats:new Set(),
+  unreadAlerts:0,
   lastUnreadCount:0,
   unsubUsers:null,
   unsubPeer:null,
@@ -542,6 +561,7 @@ const RT={
 };
 
 let activeChatMessage = null;
+let activeBannerMessage = null;
 
 async function syncAppBadge(unreadCount) {
   const count = Math.max(0, Number(unreadCount) || 0);
@@ -567,15 +587,41 @@ async function syncAppBadge(unreadCount) {
   }
 }
 
+function hideGlobalBanner() {
+  const bar = $('#shoten-top-banner');
+  if (bar) bar.classList.remove('on');
+}
+
+function showGlobalBanner(msg) {
+  const bar = $('#shoten-top-banner');
+  const meta = $('#shoten-banner-meta');
+  const body = $('#shoten-banner-text');
+  if (!bar || !meta || !body || !msg) return;
+
+  activeBannerMessage = msg;
+  meta.textContent = msg.groupName
+    ? `${msg.senderName || 'Member'} · ${msg.groupName}`
+    : `${msg.senderName || 'Direct message'} · Chat`;
+  body.textContent = msg.text || '';
+  bar.classList.add('on');
+
+  clearTimeout(showGlobalBanner._t);
+  showGlobalBanner._t = setTimeout(() => {
+    hideGlobalBanner();
+  }, 7000);
+}
+
 function showInAppMessagePopup(msg) {
   const modalEl = $('#shoten-msg-modal');
   const senderEl = $('#shoten-msg-sender');
   const bodyEl = $('#shoten-msg-body');
   const quickInput = $('#shoten-msg-quick-input');
-  if (!modalEl || !senderEl || !bodyEl) return;
+  if (!modalEl || !senderEl || !bodyEl || !msg) return;
 
   activeChatMessage = msg;
-  senderEl.textContent = msg.senderName || msg.shopName || 'Person A';
+  senderEl.textContent = msg.groupName
+    ? `${msg.senderName || 'Member'} · ${msg.groupName}`
+    : (msg.senderName || msg.shopName || 'Person A');
   bodyEl.textContent = msg.text || '';
   if (quickInput) quickInput.value = '';
   modalEl.classList.add('on');
@@ -584,6 +630,10 @@ function showInAppMessagePopup(msg) {
 
 function openChatForMessage(msg) {
   if (!msg) return;
+  RT.unreadAlerts = 0;
+  updateInboxBadge();
+  hideGlobalBanner();
+
   if (msg.groupId) {
     tab = 'more';
     sub = 'comm';
@@ -601,28 +651,66 @@ function openChatForMessage(msg) {
   }
 }
 
+function isCurrentlyViewingMessage(msg) {
+  if (!msg) return false;
+  if (tab !== 'more' || sub !== 'comm') return false;
+  if (msg.groupId) {
+    return commTab === 'groups' && openGroupId === msg.groupId;
+  }
+  return commTab === 'chats' && RT.activePeer?.uid === msg.senderId;
+}
+
+function handleIncomingAlert(msg) {
+  if (!msg || !msg.id || msg.senderId === RT.myUid) return;
+  if (isCurrentlyViewingMessage(msg)) return;
+  RT.unreadAlerts += 1;
+  updateInboxBadge();
+  if (document.visibilityState === 'visible') {
+    showGlobalBanner(msg);
+  }
+}
+
 function handleMessagesUpdate(messages, opts = {}) {
   const list = Array.isArray(messages) ? messages : [];
   const isGroup = !!opts.isGroup;
   const seenSet = isGroup ? RT.seenGroupMessageIds : RT.seenMessageIds;
-  const incoming = list.filter(m => m && m.senderId && m.senderId !== RT.myUid);
+  const isInitial = !!opts.initial;
 
-  const pendingInvites = (RT.incomingInvites || []).filter(i => i.status === 'pending').length;
-  const unreadTotal = Math.max(pendingInvites, RT.lastUnreadCount, incoming.length);
-  syncAppBadge(unreadTotal);
-
-  const newest = incoming.find(m => m.id && !seenSet.has(m.id));
+  const newIncoming = [];
   list.forEach(m => {
-    if (m && m.id) seenSet.add(m.id);
+    if (!m || !m.id) return;
+    if (!seenSet.has(m.id)) {
+      seenSet.add(m.id);
+      if (!isInitial && m.senderId && m.senderId !== RT.myUid) {
+        newIncoming.push({
+          ...m,
+          groupId: opts.groupId || m.groupId || null,
+          groupName: opts.groupName || m.groupName || null
+        });
+      }
+    }
   });
 
-  if (newest && document.visibilityState === 'visible') {
-    showInAppMessagePopup({
-      ...newest,
-      groupId: opts.groupId || newest.groupId || null
-    });
+  if (newIncoming.length) {
+    const latest = newIncoming[newIncoming.length - 1];
+    handleIncomingAlert(latest);
   }
 }
+
+$('#shoten-banner-open')?.addEventListener('click', () => {
+  if (activeBannerMessage) openChatForMessage(activeBannerMessage);
+});
+
+$('#shoten-banner-reply')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  hideGlobalBanner();
+  if (activeBannerMessage) showInAppMessagePopup(activeBannerMessage);
+});
+
+$('#shoten-banner-dismiss')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  hideGlobalBanner();
+});
 
 $('#shoten-msg-close')?.addEventListener('click', () => {
   $('#shoten-msg-modal')?.classList.remove('on');
@@ -680,7 +768,8 @@ function getDisplayName(){
 function updateInboxBadge(){
   const badge=$('#inboxBadge');
   if(!badge)return;
-  const count=(RT.incomingInvites||[]).filter(i=>i.status==='pending').length;
+  const pendingInvites=(RT.incomingInvites||[]).filter(i=>i.status==='pending').length;
+  const count=pendingInvites+(RT.unreadAlerts||0);
   if(count>0){
     badge.textContent=count>9?'9+':String(count);
     badge.classList.add('on');
@@ -1149,8 +1238,11 @@ function syncCartTotalsInPlace(){
 const act={
 tab(d){tab=d.t;sub=d.s||null;render()},f(d){F[d.n](d.id)},
 sub(d){sub=d.s||null;render()},
-openCommTool(){tab='more';sub='comm';commTab='chats';chatWith=null;openGroupId=null;removeMemberMode=false;render()},
+openCommTool(){tab='more';sub='comm';commTab='chats';chatWith=null;openGroupId=null;removeMemberMode=false;RT.unreadAlerts=0;updateInboxBadge();render()},
 openInbox(){
+  RT.unreadAlerts=0;
+  updateInboxBadge();
+  hideGlobalBanner();
   const pending=(RT.incomingInvites||[]).filter(i=>i.status==='pending');
   const peers=(RT.users||[]).filter(u=>u.uid&&u.uid!==RT.myUid).slice(0,5);
   const invHtml=pending.length
@@ -1231,6 +1323,9 @@ openRtChat(d){
   RT.activePeer={uid:targetUid,username:existing?.username||targetName,photoURL:existing?.photoURL||'',isOnline:!!existing?.isOnline};
   chatWith=RT.activePeer.username;
   commTab='chats';
+  RT.unreadAlerts=0;
+  updateInboxBadge();
+  hideGlobalBanner();
   if(window.shotenWatchPeer)window.shotenWatchPeer(targetUid);
   render();
 },
@@ -1272,6 +1367,9 @@ async sendDirectMsg(){
 },
 openGroup(d){
   openGroupId=d.id;commTab='groups';removeMemberMode=false;closeCtxMenu();
+  RT.unreadAlerts=0;
+  updateInboxBadge();
+  hideGlobalBanner();
   if(window.shotenWatchGroupMsgs)window.shotenWatchGroupMsgs(d.id);
   render();
 },
@@ -1635,7 +1733,7 @@ ctxToggleCoAdmin(d){
   }
   syncGroupEverywhere(grp);
   if(window.shotenUpdateSharedGroup)window.shotenUpdateSharedGroup(grp).catch(()=>{});
-  save();render();
+  save();render();toast(target+' role updated');
 },
 ctxTempBanPrompt(d){
   closeCtxMenu();
@@ -1829,9 +1927,11 @@ resetAll(){
       commTab='chats';
       RT.activePeer=null;
       RT.messages=[];
+      RT.unreadAlerts=0;
       if(RT.unsubPeer){RT.unsubPeer();RT.unsubPeer=null}
       if(RT.unsubMsgs){RT.unsubMsgs();RT.unsubMsgs=null}
       syncAppBadge(0);
+      hideGlobalBanner();
       toast('All data deleted');
     }
   );
@@ -2481,7 +2581,7 @@ if (localStorage.getItem("shoten_offline_access") === "yes") {
 }
 </script>
 
-<!-- Firebase login protection + Real-Time Community & Shared Groups (Offline-Safe) -->
+<!-- Firebase login protection + Real-Time Community & Global Notifications (Offline-Safe) -->
 <script type="module">
 const firebaseConfig = {
   apiKey: "AIzaSyD_XAHQG-Pp4cNsMf1Edj00DwOMDOW_Nps",
@@ -2519,7 +2619,7 @@ async function initCloud() {
       {
         getFirestore, doc, getDoc, setDoc, updateDoc,
         collection, query, where, getDocs, addDoc,
-        orderBy, onSnapshot, serverTimestamp, arrayUnion
+        orderBy, limit, onSnapshot, serverTimestamp, arrayUnion
       },
       { getAuth, onAuthStateChanged, signOut }
     ] = await Promise.all([
@@ -2567,6 +2667,96 @@ async function initCloud() {
 
     const cloudRef = (user) => doc(db, "shops", user.uid, "appData", "dashboard");
     const shopProfileRef = (user) => doc(db, "shops", user.uid);
+
+    function syncBackgroundGroupListeners(userUid, groups) {
+      const activeIds = new Set(groups.map((g) => g.id));
+      for (const [gid, unsub] of RT.groupMsgUnsubs.entries()) {
+        if (!activeIds.has(gid)) {
+          unsub();
+          RT.groupMsgUnsubs.delete(gid);
+          RT.initializedGroups.delete(gid);
+        }
+      }
+
+      groups.forEach((grp) => {
+        if (RT.groupMsgUnsubs.has(grp.id)) return;
+        const qMsg = query(
+          collection(db, "communityGroups", grp.id, "messages"),
+          orderBy("createdAtMs", "desc"),
+          limit(1)
+        );
+        const unsub = onSnapshot(qMsg, (mSnap) => {
+          const isInitial = !RT.initializedGroups.has(grp.id);
+          if (isInitial) RT.initializedGroups.add(grp.id);
+
+          const batch = [];
+          mSnap.docChanges().forEach((c) => {
+            if (c.type !== "added") return;
+            batch.push({
+              id: c.doc.id,
+              groupId: grp.id,
+              groupName: grp.name || "Group",
+              ...c.doc.data()
+            });
+          });
+          if (batch.length) {
+            handleMessagesUpdate(batch, {
+              isGroup: true,
+              groupId: grp.id,
+              groupName: grp.name || "Group",
+              initial: isInitial
+            });
+          }
+        }, (err) => console.warn("Background group listener error:", err));
+
+        RT.groupMsgUnsubs.set(grp.id, unsub);
+      });
+    }
+
+    function syncBackgroundDmListeners(userUid, users) {
+      const peers = (users || []).filter((u) => u.uid && u.uid !== userUid);
+      const activeChatIds = new Set(peers.map((u) => [userUid, u.uid].sort().join("_")));
+
+      for (const [cid, unsub] of RT.dmInboxUnsubs.entries()) {
+        if (!activeChatIds.has(cid)) {
+          unsub();
+          RT.dmInboxUnsubs.delete(cid);
+          RT.initializedDmChats.delete(cid);
+        }
+      }
+
+      peers.forEach((peer) => {
+        const chatId = [userUid, peer.uid].sort().join("_");
+        if (RT.dmInboxUnsubs.has(chatId)) return;
+        const qDm = query(
+          collection(db, "communityChats", chatId, "messages"),
+          orderBy("createdAtMs", "desc"),
+          limit(1)
+        );
+        const unsub = onSnapshot(qDm, (dSnap) => {
+          const isInitial = !RT.initializedDmChats.has(chatId);
+          if (isInitial) RT.initializedDmChats.add(chatId);
+
+          const batch = [];
+          dSnap.docChanges().forEach((c) => {
+            if (c.type !== "added") return;
+            const m = c.doc.data() || {};
+            batch.push({
+              id: c.doc.id,
+              senderId: m.senderId || peer.uid,
+              senderName: m.senderName || peer.username || "User",
+              text: m.text || "",
+              createdAt: m.createdAtMs || Date.now()
+            });
+          });
+          if (batch.length) {
+            handleMessagesUpdate(batch, { isGroup: false, initial: isInitial });
+          }
+        }, () => {});
+
+        RT.dmInboxUnsubs.set(chatId, unsub);
+      });
+    }
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
@@ -2633,6 +2823,7 @@ async function initCloud() {
           }
         });
         RT.users = list;
+        syncBackgroundDmListeners(user.uid, list);
         if (RT.activePeer) {
           const fresh = list.find((u) => u.uid === RT.activePeer.uid);
           if (fresh) {
@@ -2652,6 +2843,7 @@ async function initCloud() {
         query(collection(db, "communityGroups"), where("memberUids", "array-contains", user.uid)),
         (snap) => {
           RT.sharedGroups = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          syncBackgroundGroupListeners(user.uid, RT.sharedGroups);
           if (tab === "more" && sub === "comm" && commTab === "groups") {
             render();
           }
@@ -2805,13 +2997,22 @@ async function initCloud() {
 
       window.shotenWatchGroupMsgs = (groupId) => {
         if (RT.unsubGroupMsgs) { RT.unsubGroupMsgs(); RT.unsubGroupMsgs = null; }
+        const grp = allGroups().find((g) => g.id === groupId);
+        const grpName = grp?.name || "Group";
         const qRef = query(
           collection(db, "communityGroups", groupId, "messages"),
           orderBy("createdAtMs", "asc")
         );
+        let firstSnapshot = true;
         RT.unsubGroupMsgs = onSnapshot(qRef, (snap) => {
-          RT.groupMessages = snap.docs.map((d) => ({ id: d.id, groupId, ...d.data() }));
-          handleMessagesUpdate(RT.groupMessages, { isGroup: true, groupId });
+          RT.groupMessages = snap.docs.map((d) => ({ id: d.id, groupId, groupName: grpName, ...d.data() }));
+          handleMessagesUpdate(RT.groupMessages, {
+            isGroup: true,
+            groupId,
+            groupName: grpName,
+            initial: firstSnapshot
+          });
+          firstSnapshot = false;
           renderGroupMessages();
         }, (err) => console.warn("Group messages listener error:", err));
       };
@@ -2878,6 +3079,7 @@ async function initCloud() {
           collection(db, "communityChats", chatId, "messages"),
           orderBy("createdAtMs", "asc")
         );
+        let firstSnapshot = true;
 
         RT.unsubMsgs = onSnapshot(msgQuery, (snap) => {
           RT.messages = snap.docs.map((mDoc) => {
@@ -2890,7 +3092,8 @@ async function initCloud() {
               createdAt: m.createdAtMs || Date.now()
             };
           });
-          handleMessagesUpdate(RT.messages, { isGroup: false });
+          handleMessagesUpdate(RT.messages, { isGroup: false, initial: firstSnapshot });
+          firstSnapshot = false;
           renderRtMessages();
         });
       };
