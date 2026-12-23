@@ -99,6 +99,18 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .inv-selected-card{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--teal);background:#2c7a6714}
 .inv-empty{padding:14px 12px;text-align:center;font-size:13px;color:var(--mut)}
 
+.feed-card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:6px 0 12px}
+.feed-item{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s}
+.feed-item:last-child{border-bottom:0}
+.feed-item:hover,.feed-item:active{background:var(--bg)}
+.feed-body{flex:1;min-width:0}
+.feed-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px}
+.feed-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feed-time{font-size:11px;color:var(--mut);flex-shrink:0}
+.feed-text{font-size:13px;color:var(--mut);word-break:break-word}
+.feed-text b{color:var(--ink);font-weight:600}
+.feed-actions{display:flex;gap:8px;margin-top:8px}
+
 .member-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;border-radius:8px;padding:10px 6px}
 .member-row:active{background:var(--card)}
 .ctx-backdrop{position:fixed;inset:0;z-index:24;background:transparent}
@@ -132,7 +144,7 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
       </button>
     </div>
     <div class="hdr-sub-row">
-      <button id="inboxBtn" class="tg" data-a="openInbox" type="button" aria-label="Messages and invites" title="Messages & Invites">
+      <button id="inboxBtn" class="tg" data-a="openInbox" type="button" aria-label="Messages" title="Messages">
         <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span id="inboxBadge" class="hdr-badge">0</span>
       </button>
@@ -431,6 +443,14 @@ const inr=n=>'₹'+(Math.round((+n||0)*100)/100).toLocaleString('en-IN');
 const DAY=864e5,day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()},isT=t=>day0(t)===day0(Date.now());
 const fmtD=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
 const fmtT=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+const fmtRel=t=>{
+  const ts=+t||Date.now();
+  const diff=Math.max(0,Date.now()-ts);
+  if(diff<60000)return 'Just now';
+  if(diff<3600000)return Math.floor(diff/60000)+'m ago';
+  if(diff<86400000)return Math.floor(diff/3600000)+'h ago';
+  return fmtD(ts);
+};
 const initials=n=>(String(n||'S').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('')||'S').toUpperCase();
 const avatarInner=(name,photoURL)=>photoURL?`<img src="${esc(photoURL)}" alt="${esc(name)}" onerror="this.remove();this.parentNode.textContent='${esc(initials(name))}'">`:esc(initials(name));
 const ACC={Cash:'cash',UPI:'upi',Card:'bank',Bank:'bank'};
@@ -543,6 +563,7 @@ const RT={
   sharedGroups:[],
   groupMessages:[],
   incomingInvites:[],
+  inboxFeed:[],
   seenMessageIds:new Set(),
   seenGroupMessageIds:new Set(),
   groupMsgUnsubs:new Map(),
@@ -562,6 +583,36 @@ const RT={
 
 let activeChatMessage = null;
 let activeBannerMessage = null;
+
+function pushInboxFeedEntry(entry){
+  if(!entry || !entry.id)return;
+  const idx=RT.inboxFeed.findIndex(x=>x.id===entry.id);
+  if(idx!==-1){
+    RT.inboxFeed[idx]={...RT.inboxFeed[idx],...entry};
+  }else{
+    RT.inboxFeed.push(entry);
+  }
+  RT.inboxFeed.sort((a,b)=>(b.ts||0)-(a.ts||0));
+  if(RT.inboxFeed.length>80)RT.inboxFeed=RT.inboxFeed.slice(0,80);
+}
+
+function syncInvitesToFeed(invites){
+  const pending=(invites||[]).filter(i=>i.status==='pending');
+  const pendingIds=new Set(pending.map(i=>'inv_'+i.id));
+  RT.inboxFeed=RT.inboxFeed.filter(x=>x.kind!=='invite' || pendingIds.has(x.id));
+  pending.forEach(inv=>{
+    pushInboxFeedEntry({
+      id:'inv_'+inv.id,
+      kind:'invite',
+      inviteId:inv.id,
+      invite:inv,
+      senderName:inv.fromName||'Someone',
+      groupId:inv.groupId||null,
+      groupName:inv.groupName||'Group',
+      ts:inv.createdAtMs||inv.t||Date.now()
+    });
+  });
+}
 
 async function syncAppBadge(unreadCount) {
   const count = Math.max(0, Number(unreadCount) || 0);
@@ -600,8 +651,8 @@ function showGlobalBanner(msg) {
 
   activeBannerMessage = msg;
   meta.textContent = msg.groupName
-    ? `${msg.senderName || 'Member'} · ${msg.groupName}`
-    : `${msg.senderName || 'Direct message'} · Chat`;
+    ? `${msg.groupName} · ${msg.senderName || 'Member'}`
+    : `${msg.senderName || 'Direct message'}`;
   body.textContent = msg.text || '';
   bar.classList.add('on');
 
@@ -620,7 +671,7 @@ function showInAppMessagePopup(msg) {
 
   activeChatMessage = msg;
   senderEl.textContent = msg.groupName
-    ? `${msg.senderName || 'Member'} · ${msg.groupName}`
+    ? `${msg.groupName} · ${msg.senderName || 'Member'}`
     : (msg.senderName || msg.shopName || 'Person A');
   bodyEl.textContent = msg.text || '';
   if (quickInput) quickInput.value = '';
@@ -662,6 +713,17 @@ function isCurrentlyViewingMessage(msg) {
 
 function handleIncomingAlert(msg) {
   if (!msg || !msg.id || msg.senderId === RT.myUid) return;
+  const ts = msg.createdAtMs || msg.createdAt || Date.now();
+  pushInboxFeedEntry({
+    id: (msg.groupId ? 'grp_' : 'dm_') + msg.id,
+    kind: msg.groupId ? 'group' : 'direct',
+    groupId: msg.groupId || null,
+    groupName: msg.groupName || null,
+    senderId: msg.senderId,
+    senderName: msg.senderName || 'Someone',
+    text: msg.text || '',
+    ts
+  });
   if (isCurrentlyViewingMessage(msg)) return;
   RT.unreadAlerts += 1;
   updateInboxBadge();
@@ -679,9 +741,22 @@ function handleMessagesUpdate(messages, opts = {}) {
   const newIncoming = [];
   list.forEach(m => {
     if (!m || !m.id) return;
-    if (!seenSet.has(m.id)) {
-      seenSet.add(m.id);
-      if (!isInitial && m.senderId && m.senderId !== RT.myUid) {
+    const isNew = !seenSet.has(m.id);
+    if (isNew) seenSet.add(m.id);
+
+    if (m.senderId && m.senderId !== RT.myUid) {
+      const ts = m.createdAtMs || m.createdAt || Date.now();
+      pushInboxFeedEntry({
+        id: (isGroup ? 'grp_' : 'dm_') + m.id,
+        kind: isGroup ? 'group' : 'direct',
+        groupId: opts.groupId || m.groupId || null,
+        groupName: opts.groupName || m.groupName || null,
+        senderId: m.senderId,
+        senderName: m.senderName || 'Someone',
+        text: m.text || '',
+        ts
+      });
+      if (!isInitial && isNew) {
         newIncoming.push({
           ...m,
           groupId: opts.groupId || m.groupId || null,
@@ -879,7 +954,7 @@ bal(){
   return b;
 },
 status(p){return p.stock<=0?['Out of stock','b']:p.stock<=p.min?['Low stock','w']:['In stock','']},
-today(){const sl=S.sales.filter(s=>isT(s.t)),sales=sl.reduce((a,s)=>a+(+s.total||0),0),cogs=sl.reduce((a,s)=>a+(s.items||[]).reduce((x,i)=>x+(+i.cost||0)*(+i.qty||0),0),0),
+today(){const sl=S.sales.filter(s=>isT(s.t)),sales=sl.reduce((a,s)=>a+(+s.total||0),0),cogs=sl.reduce((a,s)=>(s.items||[]).reduce((x,i)=>x+(+i.cost||0)*(+i.qty||0),0),0),
  exp=S.expenses.filter(e=>isT(e.t)).reduce((a,e)=>a+(+e.amt||0),0),pur=S.purchases.filter(p=>isT(p.t)).reduce((a,p)=>a+(+p.total||0),0);
  const q={};sl.forEach(s=>(s.items||[]).forEach(i=>q[i.name]=(q[i.name]||0)+(+i.qty||0)));const top=Object.entries(q).sort((a,b)=>b[1]-a[1]);
  return{sl,sales,cogs,exp,pur,net:sales-cogs-exp,top}},
@@ -1073,7 +1148,7 @@ function renderSearchMatches(){
             <b>${esc(u.username)}</b>
             <span class="badge ${online?'':'w'}">${online?'Online':'Offline'}</span>
           </div>
-          <div class="chat-sub">${online?'Tap to talk in real time':'Tap to open chat'}</div>
+          <div class="chat-sub">${online?'Online now':'Tap to open chat'}</div>
         </div>
       </div>
     </div>`;
@@ -1235,7 +1310,61 @@ function syncCartTotalsInPlace(){
   if(pm==='Split')syncSplitInputsFromState();
 }
 
+function renderInboxFeedHtml(){
+  const pending=(RT.incomingInvites||[]).filter(i=>i.status==='pending');
+  syncInvitesToFeed(pending);
+  const items=RT.inboxFeed||[];
+
+  if(!items.length){
+    return '<div class="feed-card"><div class="empty">No new messages or invites.</div></div>';
+  }
+
+  return `<div class="feed-card">${items.map(item=>{
+    if(item.kind==='invite'){
+      return `<div class="feed-item" data-a="noop">
+        <div class="av invite" style="width:38px;height:38px;font-size:13px;color:var(--or);border-color:#dd5f2c66">I</div>
+        <div class="feed-body">
+          <div class="feed-top">
+            <span class="feed-title">Invite</span>
+            <span class="feed-time">${esc(fmtRel(item.ts))}</span>
+          </div>
+          <div class="feed-text"><b>${esc(item.senderName||'Someone')}</b> invited you to <b>${esc(item.groupName||'Group')}</b></div>
+          <div class="feed-actions">
+            <button type="button" class="btn sec sm" data-a="declineIncomingInvite" data-id="${esc(item.inviteId)}">Decline</button>
+            <button type="button" class="btn sm" data-a="acceptIncomingInvite" data-id="${esc(item.inviteId)}">Accept</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    if(item.kind==='group'){
+      return `<div class="feed-item" data-a="openFeedItem" data-id="${esc(item.id)}">
+        <div class="av" style="width:38px;height:38px;font-size:13px">${esc(initials(item.groupName||'G'))}</div>
+        <div class="feed-body">
+          <div class="feed-top">
+            <span class="feed-title">${esc(item.groupName||'Group')}</span>
+            <span class="feed-time">${esc(fmtRel(item.ts))}</span>
+          </div>
+          <div class="feed-text"><b>${esc(item.senderName||'Member')}:</b> ${esc(item.text||'')}</div>
+        </div>
+      </div>`;
+    }
+
+    return `<div class="feed-item" data-a="openFeedItem" data-id="${esc(item.id)}">
+      <div class="av" style="width:38px;height:38px;font-size:13px">${esc(initials(item.senderName||'U'))}</div>
+      <div class="feed-body">
+        <div class="feed-top">
+          <span class="feed-title">${esc(item.senderName||'Someone')}</span>
+          <span class="feed-time">${esc(fmtRel(item.ts))}</span>
+        </div>
+        <div class="feed-text">${esc(item.text||'')}</div>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
 const act={
+noop(){},
 tab(d){tab=d.t;sub=d.s||null;render()},f(d){F[d.n](d.id)},
 sub(d){sub=d.s||null;render()},
 openCommTool(){tab='more';sub='comm';commTab='chats';chatWith=null;openGroupId=null;removeMemberMode=false;RT.unreadAlerts=0;updateInboxBadge();render()},
@@ -1243,52 +1372,37 @@ openInbox(){
   RT.unreadAlerts=0;
   updateInboxBadge();
   hideGlobalBanner();
-  const pending=(RT.incomingInvites||[]).filter(i=>i.status==='pending');
-  const peers=(RT.users||[]).filter(u=>u.uid&&u.uid!==RT.myUid).slice(0,5);
-  const invHtml=pending.length
-    ? pending.map(inv=>`<div class="row">
-        <div>
-          <b>${esc(inv.groupName||'Group')}</b>
-          <div class="lbl">Invited by ${esc(inv.fromName||'Member')}</div>
-        </div>
-        <button type="button" class="btn sm" data-a="acceptIncomingInvite" data-id="${esc(inv.id)}">Accept</button>
-      </div>`).join('')
-    : '<div class="empty" style="padding:12px 0">No pending group invites right now.</div>';
-  const dmHtml=peers.length
-    ? peers.map(u=>`<div class="row" data-a="openRtChatFromInbox" data-uid="${esc(u.uid)}" data-name="${esc(u.username)}" style="cursor:pointer">
-        <div class="chat-item">
-          <div class="av-wrap" style="width:36px;height:36px">
-            <div class="av" style="width:36px;height:36px;font-size:12px">${avatarInner(u.username,u.photoURL)}</div>
-            <span class="online-dot ${u.isOnline?'on':''}"></span>
-          </div>
-          <div class="chat-meta">
-            <b>${esc(u.username)}</b>
-            <div class="chat-sub">${u.isOnline?'Online now':'Tap to message'}</div>
-          </div>
-        </div>
-        <span class="badge ${u.isOnline?'':'w'}">${u.isOnline?'Live':'Chat'}</span>
-      </div>`).join('')
-    : '<div class="empty" style="padding:12px 0">No other users online yet.</div>';
   modal(
-    'Messages & Invites',
-    `<div class="split-box" style="margin-top:4px">
-       <b>Group Invites (${pending.length})</b>
-       ${invHtml}
-     </div>
-     <div class="split-box">
-       <b>Direct Messages</b>
-       ${dmHtml}
-     </div>`,
+    'Messages',
+    renderInboxFeedHtml(),
     'Open Community',
     ()=>{
       tab='more';sub='comm';commTab='chats';
     }
   );
 },
-openRtChatFromInbox(d){
+openFeedItem(d){
+  const item=(RT.inboxFeed||[]).find(x=>x.id===d.id);
+  if(!item)return;
   $('#modal').classList.remove('on');
-  tab='more';sub='comm';commTab='chats';
-  act.openRtChat(d);
+  openChatForMessage({
+    groupId:item.groupId||null,
+    senderId:item.senderId||null,
+    senderName:item.senderName||'Someone'
+  });
+},
+async declineIncomingInvite(d){
+  const inv=(RT.incomingInvites||[]).find(i=>i.id===d.id);
+  if(!inv)return toast('Invite not found');
+  RT.incomingInvites=(RT.incomingInvites||[]).filter(i=>i.id!==d.id);
+  RT.inboxFeed=(RT.inboxFeed||[]).filter(x=>x.id!=='inv_'+d.id);
+  updateInboxBadge();
+  if(window.shotenDeclineSharedInvite){
+    try{await window.shotenDeclineSharedInvite(inv)}catch(e){console.warn(e)}
+  }
+  const box=$('#modal .feed-card')?.parentElement;
+  if(box)box.innerHTML=renderInboxFeedHtml();
+  toast('Invite declined');
 },
 async acceptIncomingInvite(d){
   const inv=(RT.incomingInvites||[]).find(i=>i.id===d.id);
@@ -1296,6 +1410,9 @@ async acceptIncomingInvite(d){
   if(!window.shotenAcceptSharedInvite)return toast('Connect to internet to accept invite');
   try{
     await window.shotenAcceptSharedInvite(inv);
+    RT.incomingInvites=(RT.incomingInvites||[]).filter(i=>i.id!==d.id);
+    RT.inboxFeed=(RT.inboxFeed||[]).filter(x=>x.id!=='inv_'+d.id);
+    updateInboxBadge();
     $('#modal').classList.remove('on');
     tab='more';sub='comm';commTab='groups';openGroupId=inv.groupId;
     if(window.shotenWatchGroupMsgs)window.shotenWatchGroupMsgs(inv.groupId);
@@ -1927,6 +2044,7 @@ resetAll(){
       commTab='chats';
       RT.activePeer=null;
       RT.messages=[];
+      RT.inboxFeed=[];
       RT.unreadAlerts=0;
       if(RT.unsubPeer){RT.unsubPeer();RT.unsubPeer=null}
       if(RT.unsubMsgs){RT.unsubMsgs();RT.unsubMsgs=null}
@@ -2617,7 +2735,7 @@ async function initCloud() {
     const [
       { initializeApp },
       {
-        getFirestore, doc, getDoc, setDoc, updateDoc,
+        getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc,
         collection, query, where, getDocs, addDoc,
         orderBy, limit, onSnapshot, serverTimestamp, arrayUnion
       },
@@ -2869,13 +2987,24 @@ async function initCloud() {
           });
 
           RT.incomingInvites = pending;
+          syncInvitesToFeed(pending);
           updateInboxBadge();
+          const box = $('#modal .feed-card')?.parentElement;
+          if (box) box.innerHTML = renderInboxFeedHtml();
         },
         (err) => {
           console.warn("Group invites listener error:", err);
           toast("Read error: " + (err?.code || err?.message || "unknown"));
         }
       );
+
+      window.shotenDeclineSharedInvite = async (inv) => {
+        try {
+          await deleteDoc(doc(db, "groupInvites", inv.id));
+        } catch (e) {
+          await setDoc(doc(db, "groupInvites", inv.id), { status: "declined" }, { merge: true });
+        }
+      };
 
       if (!inviteLinkHandled) {
         inviteLinkHandled = true;
