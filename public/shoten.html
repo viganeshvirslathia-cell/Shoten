@@ -104,11 +104,12 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .feed-item:last-child{border-bottom:0}
 .feed-item:hover,.feed-item:active{background:var(--bg)}
 .feed-body{flex:1;min-width:0}
-.feed-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px}
+.feed-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}
 .feed-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .feed-time{font-size:11px;color:var(--mut);flex-shrink:0}
-.feed-text{font-size:13px;color:var(--mut);word-break:break-word}
-.feed-text b{color:var(--ink);font-weight:600}
+.feed-lines{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut)}
+.feed-line{word-break:break-word}
+.feed-line b{color:var(--ink);font-weight:600}
 .feed-actions{display:flex;gap:8px;margin-top:8px}
 
 .member-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;border-radius:8px;padding:10px 6px}
@@ -182,6 +183,7 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 
 <script>
 const ADMIN_LOG_TTL_MS = 45 * 60 * 1000;
+const INBOX_TTL_MS = 24 * 60 * 60 * 1000;
 
 const LANGUAGES = {
   en: "English",
@@ -584,32 +586,40 @@ const RT={
 let activeChatMessage = null;
 let activeBannerMessage = null;
 
+function pruneExpiredInbox(){
+  const cutoff = Date.now() - INBOX_TTL_MS;
+  RT.inboxFeed = (RT.inboxFeed || []).filter(item => (item.ts || 0) >= cutoff);
+  RT.incomingInvites = (RT.incomingInvites || []).filter(inv => (inv.createdAtMs || inv.t || Date.now()) >= cutoff);
+}
+
 function pushInboxFeedEntry(entry){
-  if(!entry || !entry.id)return;
-  const idx=RT.inboxFeed.findIndex(x=>x.id===entry.id);
-  if(idx!==-1){
-    RT.inboxFeed[idx]={...RT.inboxFeed[idx],...entry};
+  if(!entry || !entry.id) return;
+  pruneExpiredInbox();
+  const idx = RT.inboxFeed.findIndex(x => x.id === entry.id);
+  if(idx !== -1){
+    RT.inboxFeed[idx] = { ...RT.inboxFeed[idx], ...entry };
   }else{
     RT.inboxFeed.push(entry);
   }
-  RT.inboxFeed.sort((a,b)=>(b.ts||0)-(a.ts||0));
-  if(RT.inboxFeed.length>80)RT.inboxFeed=RT.inboxFeed.slice(0,80);
+  RT.inboxFeed.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  if(RT.inboxFeed.length > 120) RT.inboxFeed = RT.inboxFeed.slice(0, 120);
 }
 
 function syncInvitesToFeed(invites){
-  const pending=(invites||[]).filter(i=>i.status==='pending');
-  const pendingIds=new Set(pending.map(i=>'inv_'+i.id));
-  RT.inboxFeed=RT.inboxFeed.filter(x=>x.kind!=='invite' || pendingIds.has(x.id));
-  pending.forEach(inv=>{
+  pruneExpiredInbox();
+  const pending = (invites || []).filter(i => i.status === 'pending');
+  const pendingIds = new Set(pending.map(i => 'inv_' + i.id));
+  RT.inboxFeed = RT.inboxFeed.filter(x => x.kind !== 'invite' || pendingIds.has(x.id));
+  pending.forEach(inv => {
     pushInboxFeedEntry({
-      id:'inv_'+inv.id,
-      kind:'invite',
-      inviteId:inv.id,
-      invite:inv,
-      senderName:inv.fromName||'Someone',
-      groupId:inv.groupId||null,
-      groupName:inv.groupName||'Group',
-      ts:inv.createdAtMs||inv.t||Date.now()
+      id: 'inv_' + inv.id,
+      kind: 'invite',
+      inviteId: inv.id,
+      invite: inv,
+      senderName: inv.fromName || 'Someone',
+      groupId: inv.groupId || null,
+      groupName: inv.groupName || 'Group',
+      ts: inv.createdAtMs || inv.t || Date.now()
     });
   });
 }
@@ -733,10 +743,12 @@ function handleIncomingAlert(msg) {
 }
 
 function handleMessagesUpdate(messages, opts = {}) {
+  pruneExpiredInbox();
   const list = Array.isArray(messages) ? messages : [];
   const isGroup = !!opts.isGroup;
   const seenSet = isGroup ? RT.seenGroupMessageIds : RT.seenMessageIds;
   const isInitial = !!opts.initial;
+  const cutoff = Date.now() - INBOX_TTL_MS;
 
   const newIncoming = [];
   list.forEach(m => {
@@ -746,17 +758,19 @@ function handleMessagesUpdate(messages, opts = {}) {
 
     if (m.senderId && m.senderId !== RT.myUid) {
       const ts = m.createdAtMs || m.createdAt || Date.now();
-      pushInboxFeedEntry({
-        id: (isGroup ? 'grp_' : 'dm_') + m.id,
-        kind: isGroup ? 'group' : 'direct',
-        groupId: opts.groupId || m.groupId || null,
-        groupName: opts.groupName || m.groupName || null,
-        senderId: m.senderId,
-        senderName: m.senderName || 'Someone',
-        text: m.text || '',
-        ts
-      });
-      if (!isInitial && isNew) {
+      if (ts >= cutoff) {
+        pushInboxFeedEntry({
+          id: (isGroup ? 'grp_' : 'dm_') + m.id,
+          kind: isGroup ? 'group' : 'direct',
+          groupId: opts.groupId || m.groupId || null,
+          groupName: opts.groupName || m.groupName || null,
+          senderId: m.senderId,
+          senderName: m.senderName || 'Someone',
+          text: m.text || '',
+          ts
+        });
+      }
+      if (!isInitial && isNew && ts >= cutoff) {
         newIncoming.push({
           ...m,
           groupId: opts.groupId || m.groupId || null,
@@ -773,7 +787,11 @@ function handleMessagesUpdate(messages, opts = {}) {
 }
 
 $('#shoten-banner-open')?.addEventListener('click', () => {
-  if (activeBannerMessage) openChatForMessage(activeBannerMessage);
+  const msg = activeBannerMessage;
+  RT.unreadAlerts = 0;
+  updateInboxBadge();
+  hideGlobalBanner();
+  if (msg) openChatForMessage(msg);
 });
 
 $('#shoten-banner-reply')?.addEventListener('click', (e) => {
@@ -841,6 +859,7 @@ function getDisplayName(){
 }
 
 function updateInboxBadge(){
+  pruneExpiredInbox();
   const badge=$('#inboxBadge');
   if(!badge)return;
   const pendingInvites=(RT.incomingInvites||[]).filter(i=>i.status==='pending').length;
@@ -1310,54 +1329,105 @@ function syncCartTotalsInPlace(){
   if(pm==='Split')syncSplitInputsFromState();
 }
 
-function renderInboxFeedHtml(){
-  const pending=(RT.incomingInvites||[]).filter(i=>i.status==='pending');
-  syncInvitesToFeed(pending);
-  const items=RT.inboxFeed||[];
+function buildGroupedInboxBlocks(){
+  pruneExpiredInbox();
+  const blocks = new Map();
 
-  if(!items.length){
-    return '<div class="feed-card"><div class="empty">No new messages or invites.</div></div>';
+  for (const item of (RT.inboxFeed || [])) {
+    if (item.kind === 'invite') {
+      const key = 'inv_' + (item.inviteId || item.id);
+      blocks.set(key, {
+        key,
+        kind: 'invite',
+        title: 'Invite',
+        avatarText: 'I',
+        isInvite: true,
+        inviteId: item.inviteId,
+        senderName: item.senderName || 'Someone',
+        groupName: item.groupName || 'Group',
+        ts: item.ts || Date.now(),
+        entries: []
+      });
+      continue;
+    }
+
+    const isGroup = item.kind === 'group' && !!item.groupId;
+    const key = isGroup ? ('grp_' + item.groupId) : ('dm_' + (item.senderId || normName(item.senderName)));
+    if (!blocks.has(key)) {
+      blocks.set(key, {
+        key,
+        kind: isGroup ? 'group' : 'direct',
+        groupId: item.groupId || null,
+        senderId: item.senderId || null,
+        title: isGroup ? (item.groupName || 'Group') : (item.senderName || 'Someone'),
+        avatarText: initials(isGroup ? (item.groupName || 'G') : (item.senderName || 'U')),
+        isInvite: false,
+        ts: item.ts || Date.now(),
+        entries: []
+      });
+    }
+
+    const blk = blocks.get(key);
+    blk.ts = Math.max(blk.ts, item.ts || 0);
+    blk.entries.push({
+      id: item.id,
+      senderName: item.senderName || 'Member',
+      text: item.text || '',
+      ts: item.ts || Date.now()
+    });
   }
 
-  return `<div class="feed-card">${items.map(item=>{
-    if(item.kind==='invite'){
+  return Array.from(blocks.values())
+    .map(blk => {
+      blk.entries.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      return blk;
+    })
+    .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+}
+
+function renderInboxFeedHtml(){
+  const pending = (RT.incomingInvites || []).filter(i => i.status === 'pending');
+  syncInvitesToFeed(pending);
+  const blocks = buildGroupedInboxBlocks();
+
+  if (!blocks.length) {
+    return '<div class="feed-card"><div class="empty">No new messages or invites in the last 24 hours.</div></div>';
+  }
+
+  return `<div class="feed-card">${blocks.map(blk => {
+    if (blk.isInvite) {
       return `<div class="feed-item" data-a="noop">
-        <div class="av invite" style="width:38px;height:38px;font-size:13px;color:var(--or);border-color:#dd5f2c66">I</div>
+        <div class="av" style="width:38px;height:38px;font-size:13px;color:var(--or);border-color:#dd5f2c66">I</div>
         <div class="feed-body">
           <div class="feed-top">
             <span class="feed-title">Invite</span>
-            <span class="feed-time">${esc(fmtRel(item.ts))}</span>
+            <span class="feed-time">${esc(fmtRel(blk.ts))}</span>
           </div>
-          <div class="feed-text"><b>${esc(item.senderName||'Someone')}</b> invited you to <b>${esc(item.groupName||'Group')}</b></div>
+          <div class="feed-lines">
+            <div class="feed-line"><b>${esc(blk.senderName)}</b> invited you to <b>${esc(blk.groupName)}</b></div>
+          </div>
           <div class="feed-actions">
-            <button type="button" class="btn sec sm" data-a="declineIncomingInvite" data-id="${esc(item.inviteId)}">Decline</button>
-            <button type="button" class="btn sm" data-a="acceptIncomingInvite" data-id="${esc(item.inviteId)}">Accept</button>
+            <button type="button" class="btn sec sm" data-a="declineIncomingInvite" data-id="${esc(blk.inviteId)}">Decline</button>
+            <button type="button" class="btn sm" data-a="acceptIncomingInvite" data-id="${esc(blk.inviteId)}">Accept</button>
           </div>
         </div>
       </div>`;
     }
 
-    if(item.kind==='group'){
-      return `<div class="feed-item" data-a="openFeedItem" data-id="${esc(item.id)}">
-        <div class="av" style="width:38px;height:38px;font-size:13px">${esc(initials(item.groupName||'G'))}</div>
-        <div class="feed-body">
-          <div class="feed-top">
-            <span class="feed-title">${esc(item.groupName||'Group')}</span>
-            <span class="feed-time">${esc(fmtRel(item.ts))}</span>
-          </div>
-          <div class="feed-text"><b>${esc(item.senderName||'Member')}:</b> ${esc(item.text||'')}</div>
-        </div>
-      </div>`;
-    }
+    const linesHtml = blk.entries.map(en =>
+      blk.kind === 'group'
+        ? `<div class="feed-line"><b>${esc(en.senderName)}:</b> ${esc(en.text)}</div>`
+        : `<div class="feed-line">${esc(en.text)}</div>`
+    ).join('');
 
-    return `<div class="feed-item" data-a="openFeedItem" data-id="${esc(item.id)}">
-      <div class="av" style="width:38px;height:38px;font-size:13px">${esc(initials(item.senderName||'U'))}</div>
+    return `<div class="feed-item" data-a="clearAndOpenBlock" data-key="${esc(blk.key)}">
+      <div class="av" style="width:38px;height:38px;font-size:13px">${esc(blk.avatarText)}</div>
       <div class="feed-body">
         <div class="feed-top">
-          <span class="feed-title">${esc(item.senderName||'Someone')}</span>
-          <span class="feed-time">${esc(fmtRel(item.ts))}</span>
+          <span class="feed-title">${esc(blk.title)}</span>
+          <span class="feed-time">${esc(fmtRel(blk.ts))}</span>
         </div>
-        <div class="feed-text">${esc(item.text||'')}</div>
+        <div class="feed-lines">${linesHtml}</div>
       </div>
     </div>`;
   }).join('')}</div>`;
@@ -1369,26 +1439,29 @@ tab(d){tab=d.t;sub=d.s||null;render()},f(d){F[d.n](d.id)},
 sub(d){sub=d.s||null;render()},
 openCommTool(){tab='more';sub='comm';commTab='chats';chatWith=null;openGroupId=null;removeMemberMode=false;RT.unreadAlerts=0;updateInboxBadge();render()},
 openInbox(){
+  pruneExpiredInbox();
   RT.unreadAlerts=0;
   updateInboxBadge();
   hideGlobalBanner();
-  modal(
-    'Messages',
-    renderInboxFeedHtml(),
-    'Open Community',
-    ()=>{
-      tab='more';sub='comm';commTab='chats';
-    }
-  );
+  modal('Messages', renderInboxFeedHtml(), '', () => {}, { hideOk: true, cancelLabel: 'Cancel' });
 },
-openFeedItem(d){
-  const item=(RT.inboxFeed||[]).find(x=>x.id===d.id);
-  if(!item)return;
+clearAndOpenBlock(d){
+  const blocks=buildGroupedInboxBlocks();
+  const blk=blocks.find(b=>b.key===d.key);
+  if(!blk)return;
+
+  RT.inboxFeed=(RT.inboxFeed||[]).filter(item=>{
+    if(item.kind==='group'&&item.groupId)return ('grp_'+item.groupId)!==blk.key;
+    if(item.kind==='direct')return ('dm_'+(item.senderId||normName(item.senderName)))!==blk.key;
+    return true;
+  });
+  updateInboxBadge();
   $('#modal').classList.remove('on');
+
   openChatForMessage({
-    groupId:item.groupId||null,
-    senderId:item.senderId||null,
-    senderName:item.senderName||'Someone'
+    groupId:blk.groupId||null,
+    senderId:blk.senderId||null,
+    senderName:blk.title
   });
 },
 async declineIncomingInvite(d){
@@ -2659,6 +2732,13 @@ function render(){
 setInterval(()=>{
   if(tab==='more'&&sub==='comm'&&commTab==='groups'&&openGroupId){
     render();
+  }
+  const before=(RT.inboxFeed||[]).length;
+  pruneExpiredInbox();
+  if((RT.inboxFeed||[]).length!==before){
+    updateInboxBadge();
+    const box=$('#modal .feed-card')?.parentElement;
+    if(box)box.innerHTML=renderInboxFeedHtml();
   }
 }, 60000);
 
