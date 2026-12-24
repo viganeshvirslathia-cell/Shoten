@@ -2695,6 +2695,8 @@ function set(){
     <div style="height:10px"></div>
     <button class="btn sec full" type="button" data-a="lang">Language: ${esc(langLabel)}</button>
     <div style="height:10px"></div>
+    <button class="btn sec full" type="button" onclick="window.shotenEnablePush()">Enable push notifications</button>
+    <div style="height:10px"></div>
     <button class="btn sec full" type="button" onclick="window.shotenLogout()">Log out</button>
   </div>`;
 }
@@ -2817,112 +2819,114 @@ async function initCloud() {
   try {
     const [
       { initializeApp },
-        {
-    getFirestore, doc, getDoc, setDoc, updateDoc,
-    collection, query, where, getDocs, addDoc,
-    orderBy, limit, onSnapshot, serverTimestamp, arrayUnion
-  },
-  { getAuth, onAuthStateChanged, signOut },
-  { getMessaging, getToken, onMessage }
-] = await Promise.all([
-  import("https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js"),
-  import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js"),
-  import("https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js"),
-  import("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging.js")
-]);
-
+      {
+        getFirestore, doc, deleteDoc, getDoc, setDoc, updateDoc,
+        collection, query, where, getDocs, addDoc,
+        orderBy, limit, onSnapshot, serverTimestamp, arrayUnion
+      },
+      { getAuth, onAuthStateChanged, signOut },
+      { getMessaging, getToken, onMessage }
+    ] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js"),
+      import("https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging.js")
+    ]);
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
-async function registerPushToken(user) {
-  if (!("Notification" in window) || !("serviceWorker" in navigator) || !user) return;
-  if (Notification.permission !== "granted") return;
 
-  const reg = await navigator.serviceWorker.ready;
-  const messaging = getMessaging(app);
-  const token = await getToken(messaging, {
-    vapidKey: SHOTEN_VAPID_KEY,
-    serviceWorkerRegistration: reg
-  });
-  if (!token) return;
+    async function registerPushToken(user) {
+      if (!("Notification" in window) || !("serviceWorker" in navigator) || !user) return;
+      if (Notification.permission !== "granted") return;
 
-  await setDoc(doc(db, "users", user.uid), {
-    fcmTokens: arrayUnion(token),
-    fcmUpdatedAt: Date.now()
-  }, { merge: true });
+      const reg = await navigator.serviceWorker.ready;
+      const messaging = getMessaging(app);
+      const token = await getToken(messaging, {
+        vapidKey: SHOTEN_VAPID_KEY,
+        serviceWorkerRegistration: reg
+      });
+      if (!token) return;
 
-  if (!window.__shotenFcmForegroundBound) {
-    window.__shotenFcmForegroundBound = true;
-    onMessage(messaging, (payload) => {
-      const d = payload.data || {};
-      if (typeof handleIncomingAlert === "function") {
-        handleIncomingAlert({
-          id: d.messageId || ("fcm_" + Date.now()),
-          groupId: d.groupId || null,
-          groupName: d.groupName || null,
-          senderId: d.senderId || null,
-          senderName: payload.notification?.title || d.senderName || "Shoten",
-          text: payload.notification?.body || d.text || "New message",
-          createdAtMs: Date.now()
+      await setDoc(doc(db, "users", user.uid), {
+        fcmTokens: arrayUnion(token),
+        fcmUpdatedAt: Date.now()
+      }, { merge: true });
+
+      if (!window.__shotenFcmForegroundBound) {
+        window.__shotenFcmForegroundBound = true;
+        onMessage(messaging, (payload) => {
+          const d = payload.data || {};
+          if (typeof handleIncomingAlert === "function") {
+            handleIncomingAlert({
+              id: d.messageId || ("fcm_" + Date.now()),
+              groupId: d.groupId || null,
+              groupName: d.groupName || null,
+              senderId: d.senderId || null,
+              senderName: payload.notification?.title || d.senderName || "Shoten",
+              text: payload.notification?.body || d.text || "New message",
+              createdAtMs: Date.now()
+            });
+          }
         });
       }
-    });
-  }
-}
-
-window.shotenEnablePush = async () => {
-  if (!("Notification" in window)) return;
-  const perm = await Notification.requestPermission();
-  if (perm !== "granted") {
-    if (typeof toast === "function") toast("Notifications blocked in browser settings");
-    return;
-  }
-  const currentUser = auth?.currentUser;
-  if (currentUser) {
-    await registerPushToken(currentUser);
-    if (typeof toast === "function") toast("Push notifications enabled");
-  }
-};
-
-async function notifyUsersPush(recipientUids, { title, body, data = {} }) {
-  const senderId = auth?.currentUser?.uid;
-  const uids = [...new Set((recipientUids || []).filter(id => id && id !== senderId))];
-  if (!uids.length || !PUSH_WORKER_URL.startsWith("https://")) return;
-
-  const tokenPairs = [];
-  for (const uid of uids) {
-    const snap = await getDoc(doc(db, "users", uid));
-    const tokens = snap.exists() && Array.isArray(snap.data().fcmTokens) ? snap.data().fcmTokens : [];
-    tokens.forEach(t => tokenPairs.push({ uid, token: t }));
-  }
-  if (!tokenPairs.length) return;
-
-  const resp = await fetch(PUSH_WORKER_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Shoten-Secret": PUSH_WORKER_SECRET
-    },
-    body: JSON.stringify({
-      tokens: tokenPairs.map(x => x.token),
-      title,
-      body,
-      data
-    })
-  });
-
-  const result = await resp.json().catch(() => ({}));
-  if (Array.isArray(result.invalidTokens) && result.invalidTokens.length) {
-    for (const badToken of result.invalidTokens) {
-      const owner = tokenPairs.find(x => x.token === badToken);
-      if (!owner) continue;
-      const uSnap = await getDoc(doc(db, "users", owner.uid));
-      const next = (uSnap.data()?.fcmTokens || []).filter(t => t !== badToken);
-      await setDoc(doc(db, "users", owner.uid), { fcmTokens: next }, { merge: true }).catch(() => {});
     }
-  }
-}
+
+    window.shotenEnablePush = async () => {
+      if (!("Notification" in window)) return;
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        if (typeof toast === "function") toast("Notifications blocked in browser settings");
+        return;
+      }
+      const currentUser = auth?.currentUser;
+      if (currentUser) {
+        await registerPushToken(currentUser);
+        if (typeof toast === "function") toast("Push notifications enabled");
+      }
+    };
+
+    async function notifyUsersPush(recipientUids, { title, body, data = {} }) {
+      const senderId = auth?.currentUser?.uid;
+      const uids = [...new Set((recipientUids || []).filter(id => id && id !== senderId))];
+      if (!uids.length || !PUSH_WORKER_URL.startsWith("https://")) return;
+
+      const tokenPairs = [];
+      for (const uid of uids) {
+        const snap = await getDoc(doc(db, "users", uid));
+        const tokens = snap.exists() && Array.isArray(snap.data().fcmTokens) ? snap.data().fcmTokens : [];
+        tokens.forEach(t => tokenPairs.push({ uid, token: t }));
+      }
+      if (!tokenPairs.length) return;
+
+      const resp = await fetch(PUSH_WORKER_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Shoten-Secret": PUSH_WORKER_SECRET
+        },
+        body: JSON.stringify({
+          tokens: tokenPairs.map(x => x.token),
+          title,
+          body,
+          data
+        })
+      });
+
+      const result = await resp.json().catch(() => ({}));
+      if (Array.isArray(result.invalidTokens) && result.invalidTokens.length) {
+        for (const badToken of result.invalidTokens) {
+          const owner = tokenPairs.find(x => x.token === badToken);
+          if (!owner) continue;
+          const uSnap = await getDoc(doc(db, "users", owner.uid));
+          const next = (uSnap.data()?.fcmTokens || []).filter(t => t !== badToken);
+          await setDoc(doc(db, "users", owner.uid), { fcmTokens: next }, { merge: true }).catch(() => {});
+        }
+      }
+    }
+
+    window.shotenNotifyPush = notifyUsersPush;
 
     const setPresence = async (user, isOnline) => {
       if (!user) return;
@@ -3231,6 +3235,7 @@ async function notifyUsersPush(recipientUids, { title, body, data = {} }) {
       };
 
       window.shotenSendSharedInvite = async (grp, inv) => {
+        const fromName = getDisplayName();
         try {
           await setDoc(doc(db, "communityGroups", grp.id), {
             ...grp,
@@ -3245,12 +3250,19 @@ async function notifyUsersPush(recipientUids, { title, body, data = {} }) {
               groupId: grp.id,
               groupName: grp.name,
               fromUid: user.uid,
-              fromName: getDisplayName(),
+              fromName,
               toUid: inv.toUid,
               toName: inv.toShop,
               status: "pending",
               createdAtMs: Date.now()
             });
+            if (window.shotenNotifyPush) {
+              window.shotenNotifyPush([inv.toUid], {
+                title: "Shoten Invite",
+                body: `${fromName} invited you to ${grp.name}`,
+                data: { type: "invite", groupId: grp.id, groupName: grp.name, senderId: user.uid, senderName: fromName }
+              }).catch(() => {});
+            }
             toast("Saved invite for " + inv.toShop);
           } else {
             toast("MISSING toUid for " + (inv.toShop || "user"));
@@ -3334,6 +3346,16 @@ async function notifyUsersPush(recipientUids, { title, body, data = {} }) {
           createdAtMs: Date.now(),
           createdAt: serverTimestamp()
         });
+        const grp = allGroups().find((g) => g.id === groupId);
+        const memberUids = Array.isArray(grp?.memberUids) ? grp.memberUids : [];
+        if (memberUids.length && window.shotenNotifyPush) {
+          const grpName = grp?.name || "Shoten Group";
+          window.shotenNotifyPush(memberUids, {
+            title: grpName,
+            body: `${senderName}: ${cleanText}`,
+            data: { type: "group", groupId, groupName: grpName, senderId: user.uid, senderName, text: cleanText }
+          }).catch(() => {});
+        }
       };
 
       window.shotenSearchUsers = async (rawQuery) => {
@@ -3418,6 +3440,13 @@ async function notifyUsersPush(recipientUids, { title, body, data = {} }) {
           createdAtMs: Date.now(),
           createdAt: serverTimestamp()
         });
+        if (window.shotenNotifyPush) {
+          window.shotenNotifyPush([targetUid], {
+            title: senderName,
+            body: cleanText,
+            data: { type: "dm", senderId: user.uid, senderName, text: cleanText }
+          }).catch(() => {});
+        }
       };
 
       window.shotenSaveProfileLanguage = async (lang) => {
