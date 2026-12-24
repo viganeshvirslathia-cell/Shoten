@@ -1,4 +1,4 @@
-const CACHE_NAME = "shoten-v3";
+const CACHE_NAME = "shoten-v4";
 
 const APP_FILES = [
   "./shoten.html",
@@ -57,5 +57,58 @@ self.addEventListener("fetch", event => {
 
         return new Response("", { status: 504, statusText: "Gateway Timeout" });
       })
+  );
+});
+
+self.addEventListener("message", event => {
+  if (event.data?.type === "SET_BADGE" && "setAppBadge" in self.navigator) {
+    const count = Number(event.data.count) || 0;
+    (count > 0 ? self.navigator.setAppBadge(count) : self.navigator.clearAppBadge()).catch(() => {});
+  }
+});
+
+self.addEventListener("push", event => {
+  if (!event.data) return;
+
+  let payload = {};
+  try {
+    payload = event.data.json();
+  } catch (_) {
+    payload = { notification: { title: "Shoten", body: event.data.text() } };
+  }
+
+  const n = payload.notification || {};
+  const d = payload.data || {};
+  const title = n.title || d.senderName || "Shoten";
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: n.body || d.text || "New activity",
+      icon: "./shoten-lantern.png",
+      badge: "./shoten-lantern.png",
+      tag: d.messageId || d.groupId || "shoten-alert",
+      renotify: true,
+      data: d
+    })
+  );
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const d = event.notification.data || {};
+  const targetUrl = d.groupId
+    ? `./shoten.html?groupId=${encodeURIComponent(d.groupId)}`
+    : "./shoten.html";
+
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+      for (const client of list) {
+        if ("focus" in client) {
+          client.postMessage({ type: "OPEN_PUSH_TARGET", data: d });
+          return client.focus();
+        }
+      }
+      return clients.openWindow(targetUrl);
+    })
   );
 });
