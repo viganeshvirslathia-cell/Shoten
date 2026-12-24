@@ -2790,6 +2790,9 @@ const firebaseConfig = {
   appId: "1:127926934219:web:e9c8b1a1c2937b9422994e",
   measurementId: "G-HBNSDYZY04"
 };
+const SHOTEN_VAPID_KEY = "PASTE_EXACT_VAPID_KEY_FROM_FIREBASE_CONSOLE";
+const PUSH_WORKER_URL = "https://shoten-push.viganeshvirslathia.workers.dev";
+const PUSH_WORKER_SECRET = "PASTE_YOUR_SHOTEN_PUSH_SECRET";
 
 let onlineListenerBound = false;
 let presenceBound = false;
@@ -2814,21 +2817,112 @@ async function initCloud() {
   try {
     const [
       { initializeApp },
-      {
-        getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc,
-        collection, query, where, getDocs, addDoc,
-        orderBy, limit, onSnapshot, serverTimestamp, arrayUnion
-      },
-      { getAuth, onAuthStateChanged, signOut }
-    ] = await Promise.all([
-      import("https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js"),
-      import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js"),
-      import("https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js")
-    ]);
+        {
+    getFirestore, doc, getDoc, setDoc, updateDoc,
+    collection, query, where, getDocs, addDoc,
+    orderBy, limit, onSnapshot, serverTimestamp, arrayUnion
+  },
+  { getAuth, onAuthStateChanged, signOut },
+  { getMessaging, getToken, onMessage }
+] = await Promise.all([
+  import("https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js"),
+  import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js"),
+  import("https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js"),
+  import("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging.js")
+]);
+
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+async function registerPushToken(user) {
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !user) return;
+  if (Notification.permission !== "granted") return;
+
+  const reg = await navigator.serviceWorker.ready;
+  const messaging = getMessaging(app);
+  const token = await getToken(messaging, {
+    vapidKey: SHOTEN_VAPID_KEY,
+    serviceWorkerRegistration: reg
+  });
+  if (!token) return;
+
+  await setDoc(doc(db, "users", user.uid), {
+    fcmTokens: arrayUnion(token),
+    fcmUpdatedAt: Date.now()
+  }, { merge: true });
+
+  if (!window.__shotenFcmForegroundBound) {
+    window.__shotenFcmForegroundBound = true;
+    onMessage(messaging, (payload) => {
+      const d = payload.data || {};
+      if (typeof handleIncomingAlert === "function") {
+        handleIncomingAlert({
+          id: d.messageId || ("fcm_" + Date.now()),
+          groupId: d.groupId || null,
+          groupName: d.groupName || null,
+          senderId: d.senderId || null,
+          senderName: payload.notification?.title || d.senderName || "Shoten",
+          text: payload.notification?.body || d.text || "New message",
+          createdAtMs: Date.now()
+        });
+      }
+    });
+  }
+}
+
+window.shotenEnablePush = async () => {
+  if (!("Notification" in window)) return;
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") {
+    if (typeof toast === "function") toast("Notifications blocked in browser settings");
+    return;
+  }
+  const currentUser = auth?.currentUser;
+  if (currentUser) {
+    await registerPushToken(currentUser);
+    if (typeof toast === "function") toast("Push notifications enabled");
+  }
+};
+
+async function notifyUsersPush(recipientUids, { title, body, data = {} }) {
+  const senderId = auth?.currentUser?.uid;
+  const uids = [...new Set((recipientUids || []).filter(id => id && id !== senderId))];
+  if (!uids.length || !PUSH_WORKER_URL.startsWith("https://")) return;
+
+  const tokenPairs = [];
+  for (const uid of uids) {
+    const snap = await getDoc(doc(db, "users", uid));
+    const tokens = snap.exists() && Array.isArray(snap.data().fcmTokens) ? snap.data().fcmTokens : [];
+    tokens.forEach(t => tokenPairs.push({ uid, token: t }));
+  }
+  if (!tokenPairs.length) return;
+
+  const resp = await fetch(PUSH_WORKER_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Shoten-Secret": PUSH_WORKER_SECRET
+    },
+    body: JSON.stringify({
+      tokens: tokenPairs.map(x => x.token),
+      title,
+      body,
+      data
+    })
+  });
+
+  const result = await resp.json().catch(() => ({}));
+  if (Array.isArray(result.invalidTokens) && result.invalidTokens.length) {
+    for (const badToken of result.invalidTokens) {
+      const owner = tokenPairs.find(x => x.token === badToken);
+      if (!owner) continue;
+      const uSnap = await getDoc(doc(db, "users", owner.uid));
+      const next = (uSnap.data()?.fcmTokens || []).filter(t => t !== badToken);
+      await setDoc(doc(db, "users", owner.uid), { fcmTokens: next }, { merge: true }).catch(() => {});
+    }
+  }
+}
 
     const setPresence = async (user, isOnline) => {
       if (!user) return;
@@ -2968,6 +3062,8 @@ async function initCloud() {
       RT.myUid = user.uid;
       localStorage.setItem("shoten_offline_access", "yes");
       document.body.style.visibility = "visible";
+
+      registerPushToken(user);
 
       try {
         await setPresence(user, true);
