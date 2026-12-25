@@ -1,4 +1,4 @@
-const CACHE_NAME = "shoten-v4";
+const CACHE_NAME = "shoten-v5";
 
 const APP_FILES = [
   "./shoten.html",
@@ -16,13 +16,15 @@ self.addEventListener("install", event => {
 
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(
-        keys
-          .filter(key => key !== CACHE_NAME)
-          .map(key => caches.delete(key))
+    caches.keys()
+      .then(keys =>
+        Promise.all(
+          keys
+            .filter(key => key !== CACHE_NAME)
+            .map(key => caches.delete(key))
+        )
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
@@ -37,9 +39,7 @@ self.addEventListener("fetch", event => {
       .then(response => {
         if (response && response.ok) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => {
-            cache.put(event.request, copy);
-          });
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
         }
         return response;
       })
@@ -68,29 +68,32 @@ self.addEventListener("message", event => {
 });
 
 self.addEventListener("push", event => {
-  if (!event.data) return;
-
   let payload = {};
-  try {
-    payload = event.data.json();
-  } catch (_) {
-    payload = { notification: { title: "Shoten", body: event.data.text() } };
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch (_) {
+      payload = { notification: { title: "Shoten", body: event.data.text() } };
+    }
   }
 
   const n = payload.notification || {};
   const d = payload.data || {};
   const title = n.title || d.senderName || "Shoten";
 
-  event.waitUntil(
-    self.registration.showNotification(title, {
-      body: n.body || d.text || "New activity",
-      icon: "./shoten-lantern.png",
-      badge: "./shoten-lantern.png",
-      tag: d.messageId || d.groupId || "shoten-alert",
-      renotify: true,
-      data: d
-    })
-  );
+  const options = {
+    body: n.body || d.text || "New activity",
+    icon: "./shoten-lantern.png",
+    badge: "./shoten-lantern.png",
+    renotify: true,
+    data: d
+  };
+
+  if (d.messageId) {
+    options.tag = `msg-${d.messageId}`;
+  }
+
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener("notificationclick", event => {
