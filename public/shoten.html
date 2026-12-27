@@ -134,6 +134,10 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .scan-video-wrap video{width:100%;max-height:240px;object-fit:cover;display:block}
 .ocr-line-row{display:grid;grid-template-columns:1.5fr .7fr .8fr auto;gap:6px;align-items:center;margin-bottom:8px}
 .ocr-line-row input{min-height:40px;padding:6px 8px;font-size:13px}
+.parchi-photo-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.parchi-thumb{width:100%;max-height:190px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:var(--card);margin-top:8px;display:none}
+.parchi-thumb.on{display:block}
+.parchi-record-thumb{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex-shrink:0}
 @media(min-width:700px){.qa{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <header>
@@ -270,11 +274,6 @@ const TRANSLATIONS = {
     "মজুদের মূল্য", "నిల్వ విలువ", "साठ्याचे मूल्य",
     "சரக்கு மதிப்பு", "સ્ટોકનું મૂલ્ય"
   ],
-  "Customer Udhaar": [
-    "Customer Udhaar", "ग्राहक उधार", "گاہک کا ادھار",
-    "গ্রাহকের বাকি", "కస్టమర్ బాకీ", "ग्राहक उधारी",
-    "வாடிக்கையாளர் கடன்", "ગ્રાહકનું ઉધાર"
-  ],
   "Supplier payable": [
     "Supplier payable", "सप्लायर का बकाया", "سپلائر کا بقایا",
     "সরবরাহকারীর পাওনা", "సరఫరాదారుకు బాకీ", "पुरवठादाराचे देणे",
@@ -302,7 +301,7 @@ const TRANSLATIONS = {
   ],
   "Add expense": [
     "Add expense", "खर्च जोड़ें", "اخراجات شامل کریں",
-    "খরচ যোগ করুন", "ఖర్చును జోడించండి", "खर्च जोडा",
+    "খরচ যোগ করুন", "ఖర్చును జోడించండి", "खर्च జోडा",
     "செலவைச் சேர்", "ખર્ચ ઉમેરો"
   ],
   "Needs attention": [
@@ -530,6 +529,7 @@ function seed(){
     expenses:[],
     cpay:[],
     spay:[],
+    parchiRecords:[],
     community:emptyCommunity()
   };
 }
@@ -558,6 +558,7 @@ function normalizeState(raw){
     expenses:Array.isArray(raw.expenses)?raw.expenses:[],
     cpay:Array.isArray(raw.cpay)?raw.cpay:[],
     spay:Array.isArray(raw.spay)?raw.spay:[],
+    parchiRecords:Array.isArray(raw.parchiRecords)?raw.parchiRecords:[],
     community:normalizeCommunity(raw.community)
   };
 }
@@ -1270,7 +1271,7 @@ const ShotenBarcode = {
 };
 
 /* =========================================================================
-   NEW FEATURE 2: ShotenParchiOCR (Lazy Tesseract, Parser, Stock / Khata Save)
+   NEW FEATURE 2: ShotenParchiOCR (Camera Take Photo, Lazy Tesseract, Save)
    ========================================================================= */
 let tesseractPromise = null;
 function loadTesseract(){
@@ -1285,6 +1286,30 @@ function loadTesseract(){
     document.head.appendChild(s);
   });
   return tesseractPromise;
+}
+
+function compressParchiImage(file, maxDim = 1024, quality = 0.72){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Failed to load image'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 const ShotenParchiOCR = {
@@ -1311,16 +1336,24 @@ const ShotenParchiOCR = {
   openModal(){
     modal(
       'Parchi OCR Scanner',
-      `<p class="lbl">Upload a parchi photo (lazy-loads Tesseract OCR) or paste receipt lines below.</p>`
-      +`<label for="ocrFile">Photo of parchi</label><input id="ocrFile" type="file" accept="image/*">`
+      `<p class="lbl">Take a photo of the parchi, choose from gallery, or paste receipt lines below.</p>`
+      +`<label for="ocrFile">Photo of parchi</label>`
+      +`<input id="ocrFile" type="file" accept="image/*" style="display:none">`
+      +`<input id="ocrCamera" type="file" accept="image/*" capture="environment" style="display:none">`
+      +`<div class="parchi-photo-bar">`
+        +`<button type="button" class="btn sm" id="ocrTakePhotoBtn">Take Photo</button>`
+        +`<button type="button" class="btn sec sm" id="ocrChooseFileBtn">Choose file</button>`
+        +`<button type="button" class="btn sec sm" id="ocrClearPhotoBtn" style="display:none">Remove photo</button>`
+      +`</div>`
+      +`<img id="ocrPreview" class="parchi-thumb" alt="Parchi preview">`
       +`<div id="ocrStatus" class="lbl" style="margin-top:6px;color:var(--or)"></div>`
       +`<label for="ocrRaw">Extracted / raw text</label><textarea id="ocrRaw" placeholder="e.g. Sugar 2 x 45&#10;Tea leaf 1 x 120&#10;Ramesh 350"></textarea>`
       +`<div class="tool-strip" style="margin-top:8px"><button type="button" class="btn sec sm" id="ocrParseBtn">Parse Lines</button></div>`
       +`<div id="ocrRows"></div>`
-      +fld('ocrCustomer','Customer name (for Khata Udhaar)','','','placeholder="Optional for Stock-In"')
+      +fld('ocrNote','Party / reference note (optional)','','','placeholder="e.g. Supplier or slip number"')
       +`<div class="grid" style="margin-top:10px">`
         +`<button type="button" class="btn" id="ocrSaveStock">Save to Stock</button>`
-        +`<button type="button" class="btn sec" id="ocrSaveKhata">Save to Khata</button>`
+        +`<button type="button" class="btn sec" id="ocrSaveRecord">Save Parchi Record</button>`
       +`</div>`,
       'Close',
       ()=>null,
@@ -1328,9 +1361,16 @@ const ShotenParchiOCR = {
     );
 
     const fileEl=$('#ocrFile');
+    const camEl=$('#ocrCamera');
+    const takeBtn=$('#ocrTakePhotoBtn');
+    const chooseBtn=$('#ocrChooseFileBtn');
+    const clearBtn=$('#ocrClearPhotoBtn');
+    const previewEl=$('#ocrPreview');
     const rawEl=$('#ocrRaw');
     const statusEl=$('#ocrStatus');
     const rowsEl=$('#ocrRows');
+
+    let photoDataUrl = null;
 
     const renderRows=(items)=>{
       if(!rowsEl)return;
@@ -1356,15 +1396,16 @@ const ShotenParchiOCR = {
       })).filter(x=>x.name);
     };
 
-    $('#ocrParseBtn').onclick=()=>{
-      const items=ShotenParchiOCR.parseLines(rawEl.value);
-      renderRows(items);
-      toast(items.length+' line(s) parsed');
-    };
-
-    fileEl.onchange=async()=>{
-      const file=fileEl.files && fileEl.files[0];
+    const handleImage=async(file)=>{
       if(!file)return;
+      try{
+        photoDataUrl=await compressParchiImage(file,1024,0.72);
+        previewEl.src=photoDataUrl;
+        previewEl.classList.add('on');
+        clearBtn.style.display='';
+      }catch(_){
+        photoDataUrl=null;
+      }
       statusEl.textContent='Loading OCR engine...';
       try{
         const Tess=await loadTesseract();
@@ -1374,14 +1415,49 @@ const ShotenParchiOCR = {
         renderRows(ShotenParchiOCR.parseLines(rawEl.value));
         statusEl.textContent='Done — review and edit lines before saving.';
       }catch(err){
-        statusEl.textContent='OCR failed — paste or type the parchi text manually.';
+        statusEl.textContent='OCR failed — photo kept; paste or type text manually.';
       }
+    };
+
+    takeBtn.onclick=()=>camEl.click();
+    chooseBtn.onclick=()=>fileEl.click();
+    clearBtn.onclick=()=>{
+      photoDataUrl=null;
+      fileEl.value='';
+      camEl.value='';
+      previewEl.src='';
+      previewEl.classList.remove('on');
+      clearBtn.style.display='none';
+    };
+    fileEl.onchange=()=>handleImage(fileEl.files && fileEl.files[0]);
+    camEl.onchange=()=>handleImage(camEl.files && camEl.files[0]);
+
+    $('#ocrParseBtn').onclick=()=>{
+      const items=ShotenParchiOCR.parseLines(rawEl.value);
+      renderRows(items);
+      toast(items.length+' line(s) parsed');
+    };
+
+    const persistParchiRecord=(mode,items,rawText,note)=>{
+      if(!Array.isArray(S.parchiRecords))S.parchiRecords=[];
+      const total=items.reduce((sum,it)=>sum+((it.qty||1)*(it.rate||0)),0);
+      S.parchiRecords.unshift({
+        id:uid(),
+        t:Date.now(),
+        mode,
+        note:note.trim(),
+        rawText:rawText.trim(),
+        items,
+        total,
+        photoDataUrl:photoDataUrl||''
+      });
+      if(S.parchiRecords.length>60)S.parchiRecords=S.parchiRecords.slice(0,60);
     };
 
     $('#ocrSaveStock').onclick=()=>{
       let items=collectRows();
       if(!items.length && rawEl.value.trim())items=ShotenParchiOCR.parseLines(rawEl.value);
-      if(!items.length)return toast('No items to save');
+      if(!items.length && !photoDataUrl)return toast('Take a photo or enter parchi details first');
       let added=0;
       items.forEach(it=>{
         const qty=it.qty>0?it.qty:1;
@@ -1394,38 +1470,43 @@ const ShotenParchiOCR = {
         }
         added+=1;
       });
+      persistParchiRecord('stock',items,rawEl.value,v('ocrNote'));
       save();
       $('#modal').classList.remove('on');
       render();
-      toast('Updated '+added+' stock item(s) from parchi');
+      toast('Saved parchi & updated '+added+' stock item(s)');
     };
 
-    $('#ocrSaveKhata').onclick=()=>{
+    $('#ocrSaveRecord').onclick=()=>{
       let items=collectRows();
       if(!items.length && rawEl.value.trim())items=ShotenParchiOCR.parseLines(rawEl.value);
-      const custName=(v('ocrCustomer')||(items[0]&&items[0].name)||'').trim();
-      if(!custName)return toast('Enter a customer name for Khata');
-      const totalAmt=items.reduce((sum,it)=>sum+((it.qty||1)*(it.rate||0)),0);
-      if(!(totalAmt>0))return toast('Enter an amount above zero');
-      let cust=L.findCust(custName);
-      if(!cust){
-        cust={id:uid(),name:custName,phone:'',open:0,t:Date.now()};
-        S.customers.push(cust);
+      const note=v('ocrNote').trim();
+      if(!items.length && !rawEl.value.trim() && !photoDataUrl){
+        return toast('Take a photo or enter parchi details first');
       }
-      S.sales.push({
-        id:uid(),
-        t:Date.now(),
-        items:items.map(it=>({pid:null,name:it.name,qty:it.qty||1,price:it.rate||totalAmt,cost:0})),
-        total:totalAmt,
-        method:'Udhaar',
-        splits:{cash:0,upi:0,card:0,bank:0,udhaar:totalAmt},
-        cid:cust.id
-      });
+      persistParchiRecord('record',items,rawEl.value,note);
       save();
       $('#modal').classList.remove('on');
       render();
-      toast('Added '+inr(totalAmt)+' Udhaar for '+cust.name);
+      toast('Parchi photo & details saved');
     };
+  },
+  openRecordModal(id){
+    const rec=(S.parchiRecords||[]).find(r=>r.id===id);
+    if(!rec)return;
+    const itemsHtml=(rec.items||[]).length
+      ? (rec.items||[]).map(it=>`<div class="row"><span>${esc(it.name)} × ${esc(it.qty||1)}</span><b>${inr((it.qty||1)*(it.rate||0))}</b></div>`).join('')
+      : '<div class="empty">No parsed line items.</div>';
+    modal(
+      'Parchi · '+fmtD(rec.t)+' '+fmtT(rec.t),
+      (rec.photoDataUrl?`<img src="${rec.photoDataUrl}" class="parchi-thumb on" alt="Saved parchi">` : '')
+      +(rec.note?`<p class="lbl" style="margin-top:8px">Note: <b>${esc(rec.note)}</b></p>`:'')
+      +`<div class="card" style="margin-top:8px">${itemsHtml}</div>`
+      +(rec.rawText?`<label>Raw text</label><div class="copy-box">${esc(rec.rawText)}</div>`:''),
+      'Close',
+      ()=>null,
+      {hideOk:true,cancelLabel:'Close'}
+    );
   }
 };
 
@@ -1846,6 +1927,7 @@ openCommTool(){tab='more';sub='comm';commTab='chats';chatWith=null;openGroupId=n
 openBarcodeSell(){ShotenBarcode.openScannerModal('sell')},
 openBarcodeStock(){ShotenBarcode.openScannerModal('stock')},
 openParchiOCR(){ShotenParchiOCR.openModal()},
+openParchiRecord(d){ShotenParchiOCR.openRecordModal(d.id)},
 openInbox(){
   pruneExpiredInbox();
   RT.unreadAlerts=0;
@@ -2504,7 +2586,7 @@ delAllStock(){
 resetAll(){
   modal(
     'Delete all data',
-    '<p>This will permanently <b>delete all data</b>—cash/bank opening balances, customers, Udhaar, suppliers, stock, community chats/groups, and transactions on this device and in the cloud.</p>',
+    '<p>This will permanently <b>delete all data</b>—cash/bank opening balances, customers, suppliers, stock, parchi records, community chats/groups, and transactions on this device and in the cloud.</p>',
     'Delete all data',
     ()=>{
       const keepName=S.shop.name||'My Shop';
@@ -2637,7 +2719,6 @@ function home(){
   const T=L.today();
   const low=S.products.filter(p=>p.stock>0&&p.stock<=p.min);
   const out=S.products.filter(p=>p.stock<=0);
-  const big=L.owed().filter(x=>x[1]>=1000);
   const rk=rankInfo();
 
   const days=[...Array(7)].map((_,i)=>{
@@ -2649,8 +2730,7 @@ function home(){
 
   const al=[
     ...out.map(p=>[p.name+' is out of stock','b']),
-    ...low.map(p=>[p.name+' is running low ('+p.stock+' left)','w']),
-    ...big.map(x=>[x[0].name+' owes '+inr(x[1]),'w'])
+    ...low.map(p=>[p.name+' is running low ('+p.stock+' left)','w'])
   ];
 
   return `
@@ -2663,8 +2743,8 @@ function home(){
     <div class="grid">
       ${card('Estimated profit',inr(T.net),T.net<0?'r':'g')}
       ${card('Inventory value',inr(L.invVal()))}
-      ${card('Customer Udhaar',inr(L.owed().reduce((a,x)=>a+x[1],0)),'o')}
       ${card('Supplier payable',inr(L.payable()),'r')}
+      ${card('Saved parchis',String((S.parchiRecords||[]).length))}
     </div>
 
     <h3 style="margin:18px 0 8px">Quick actions</h3>
@@ -2958,9 +3038,9 @@ function commV(){
 }
 
 function bill(){
-  const pmb=['Cash','UPI','Card','Bank','Udhaar','Split'];
+  const pmb=['Cash','UPI','Card','Bank','Split'];
   const tot=cartTotal(),sum=splitSum(),diff=Math.round((tot-sum)*100)/100;
-  const splitRows=[['cash','Cash'],['upi','UPI'],['card','Card'],['bank','Bank'],['udhaar','Udhaar']];
+  const splitRows=[['cash','Cash'],['upi','UPI'],['card','Card'],['bank','Bank']];
 
   return `
     <div class="tool-strip">
@@ -3059,15 +3139,21 @@ function bill(){
 
 function stock(){return `<div class="grid" style="margin-bottom:10px"><button type="button" class="btn" data-a="f" data-n="product">Add product</button>${card('Inventory value',inr(L.invVal()))}</div><div class="tool-strip" style="justify-content:space-between"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sec sm" type="button" data-a="openBarcodeStock">Barcode Stock-In</button><button class="btn sec sm" type="button" data-a="openParchiOCR">Parchi OCR</button></div><button class="btn red sm" type="button" data-a="delAllStock">Delete all stock</button></div><div class="card">${S.products.length?S.products.map(p=>{const [s,c]=L.status(p);return `<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">Sell ${inr(p.price)} · Cost ${inr(p.cost)} · ${p.stock} units${p.barcode?' · SKU '+esc(p.barcode):''}</div></div><div style="text-align:right">${bg(s,c)}<div class="stk-acts"><button type="button" class="btn sec sm" data-a="f" data-n="editProduct" data-id="${p.id}">Edit</button><button type="button" class="btn sec sm" data-a="f" data-n="restock" data-id="${p.id}">+ Stock</button></div></div></div>`}).join(''):'<div class="empty">No products yet. Add your first product.</div>'}</div>`}
 
-function khata(){const tot=S.customers.reduce((a,c)=>a+Math.max(0,L.custBal(c)),0);
- return `<div class="grid" style="margin-bottom:12px"><button type="button" class="btn" data-a="f" data-n="customer">Add customer</button>${card('Total Udhaar',inr(tot),'o')}</div><div class="tool-strip"><button type="button" class="btn sec sm" data-a="openParchiOCR">Scan Parchi to Khata</button></div><div class="card">${S.customers.length?S.customers.map(c=>{const b=L.custBal(c),op=openIds[c.id];
- const led=[...S.sales.filter(s=>s.cid===c.id&&saleUdhaarAmt(s)>0).map(s=>[s.t,s.splits?'Udhaar ('+s.method+')':'Udhaar sale',saleUdhaarAmt(s)]),...S.cpay.filter(p=>p.cid===c.id).map(p=>[p.t,'Paid via '+p.method,-p.amt])].sort((a,b)=>b[0]-a[0]);
+function khata(){
+ return `<div class="grid" style="margin-bottom:12px"><button type="button" class="btn" data-a="f" data-n="customer">Add customer</button>${card('Customers',String(S.customers.length))}</div><div class="tool-strip"><button type="button" class="btn sec sm" data-a="openParchiOCR">Take Parchi Photo</button></div><div class="card">${S.customers.length?S.customers.map(c=>{const b=L.custBal(c),op=openIds[c.id];
+ const led=[...S.sales.filter(s=>s.cid===c.id&&saleUdhaarAmt(s)>0).map(s=>[s.t,s.splits?'Sale ('+s.method+')':'Sale',saleUdhaarAmt(s)]),...S.cpay.filter(p=>p.cid===c.id).map(p=>[p.t,'Paid via '+p.method,-p.amt])].sort((a,b)=>b[0]-a[0]);
  return `<div class="row" style="flex-wrap:wrap"><div data-a="toggle" data-id="${c.id}" style="cursor:pointer;flex:1"><b>${esc(c.name)}</b><div class="lbl">${esc(c.phone||'No phone')} · ${op?'Hide':'Show'} ledger</div></div><div style="text-align:right"><b class="${b>0?'r':'g'}">${inr(b)}</b><br>${b>0?`<button type="button" class="btn sm" data-a="f" data-n="collect" data-id="${c.id}">Collect</button>`:bg('Settled')}</div>
  ${op?`<div style="width:100%;font-size:13px">${c.open?`<div class="row"><span>Opening balance</span><span>${inr(c.open)}</span></div>`:''}${led.map(l=>`<div class="row"><span>${fmtD(l[0])} · ${esc(l[1])}</span><span class="${l[2]<0?'g':'r'}">${l[2]<0?'−':'+'}${inr(Math.abs(l[2]))}</span></div>`).join('')||(c.open?'':'<div class="empty">No activity yet.</div>')}</div>`:''}</div>`}).join(''):'<div class="empty">No customers yet.</div>'}</div>`}
 
-function more(){const items=[['comm','Community'],['money','Expenses & cash book'],['sup','Suppliers & purchases'],['reports','Reports'],['ask','Ask Shoten'],['rank','Live rank'],['set','Settings']];
+function parchisV(){
+  const recs=Array.isArray(S.parchiRecords)?S.parchiRecords:[];
+  return `<div class="tool-strip"><button type="button" class="btn sm" data-a="openParchiOCR">+ Take / Scan Parchi</button></div>
+  <div class="card"><h3>Saved Parchi Records (${recs.length})</h3>${recs.length?recs.map(r=>`<div class="row" data-a="openParchiRecord" data-id="${esc(r.id)}" style="cursor:pointer"><div style="display:flex;align-items:center;gap:10px">${r.photoDataUrl?`<img src="${r.photoDataUrl}" class="parchi-record-thumb" alt="Parchi">`:`<div class="av" style="width:56px;height:56px;border-radius:10px">P</div>`}<div><b>${esc(r.note||(r.items&&r.items[0]&&r.items[0].name)||'Parchi slip')}</b><div class="lbl">${fmtD(r.t)} ${fmtT(r.t)} · ${(r.items||[]).length} item(s)</div></div></div><b>${inr(r.total||0)}</b></div>`).join(''):'<div class="empty">No saved parchi photos yet.</div>'}</div>`;
+}
+
+function more(){const items=[['comm','Community'],['parchis','Parchi records ('+((S.parchiRecords||[]).length)+')'],['money','Expenses & cash book'],['sup','Suppliers & purchases'],['reports','Reports'],['ask','Ask Shoten'],['rank','Live rank'],['set','Settings']];
  if(!sub)return `<div class="card">${items.map(i=>`<div class="row" data-a="sub" data-s="${i[0]}" style="cursor:pointer;min-height:48px"><b>${i[1]}</b><span>›</span></div>`).join('')}</div>`;
- const back=`<button type="button" class="btn sec sm" data-a="sub" data-s="" style="margin-bottom:12px">‹ More</button>`;return back+({comm:commV,money,sup,reports,ask:askV,rank,set}[sub])()}
+ const back=`<button type="button" class="btn sec sm" data-a="sub" data-s="" style="margin-bottom:12px">‹ More</button>`;return back+({comm:commV,parchis:parchisV,money,sup,reports,ask:askV,rank,set}[sub])()}
 
 function money(){const b=L.bal(),inn=S.sales.filter(s=>isT(s.t)).reduce((a,s)=>a+salePaidAmt(s),0)+S.cpay.filter(p=>isT(p.t)).reduce((a,p)=>a+(+p.amt||0),0),
  out=S.expenses.filter(e=>isT(e.t)).reduce((a,e)=>a+(+e.amt||0),0)+S.purchases.filter(p=>p.paid&&isT(p.t)).reduce((a,p)=>a+(+p.paid||0),0)+S.spay.filter(p=>isT(p.t)).reduce((a,p)=>a+(+p.amt||0),0),T=L.today();
@@ -3078,8 +3164,8 @@ function money(){const b=L.bal(),inn=S.sales.filter(s=>isT(s.t)).reduce((a,s)=>a
 function sup(){return `<div class="grid" style="margin-bottom:12px"><button type="button" class="btn" data-a="f" data-n="purchase">Record purchase</button><button type="button" class="btn sec" data-a="f" data-n="supplier">Add supplier</button></div><div class="card">${S.suppliers.length?S.suppliers.map(s=>{const b=L.supBal(s),op=openIds[s.id],h=[...S.purchases.filter(p=>p.sid===s.id).map(p=>[p.t,'Bought '+p.qty+' × '+(S.products.find(x=>x.id===p.pid)||{name:'item'}).name+(p.paid?' (paid '+inr(p.paid)+')':''),p.total]),...S.spay.filter(p=>p.sid===s.id).map(p=>[p.t,'Paid via '+p.method,-p.amt])].sort((a,b)=>b[0]-a[0]);
  return `<div class="row" style="flex-wrap:wrap"><div data-a="toggle" data-id="${s.id}" style="cursor:pointer;flex:1"><b>${esc(s.name)}</b><div class="lbl">${op?'Hide':'Show'} history</div></div><div style="text-align:right"><b class="${b>0?'r':'g'}">${inr(b)}</b><br>${b>0?`<button type="button" class="btn sm" data-a="f" data-n="paySup" data-id="${s.id}">Pay</button>`:bg('Settled')}</div>${op?`<div style="width:100%;font-size:13px">${h.map(l=>`<div class="row"><span>${fmtD(l[0])} · ${esc(l[1])}</span><span>${l[2]<0?'−':''}${inr(Math.abs(l[2]))}</span></div>`).join('')||'<div class="empty">No history.</div>'}</div>`:''}</div>`}).join(''):'<div class="empty">No suppliers yet.</div>'}</div>`}
 
-function reports(){const T=L.today(),pmx={};T.sl.forEach(s=>{const sp=saleSplits(s);[['Cash',sp.cash],['UPI',sp.upi],['Card',sp.card],['Bank',sp.bank],['Udhaar',sp.udhaar]].forEach(([k,v])=>{if(v>0)pmx[k]=(pmx[k]||0)+v})});
- return `<div class="grid">${card('Sales today',inr(T.sales))}${card('Transactions',T.sl.length)}${card('Inventory value',inr(L.invVal()))}${card('Customers with Udhaar',L.owed().length)}</div>
+function reports(){const T=L.today(),pmx={};T.sl.forEach(s=>{const sp=saleSplits(s);[['Cash',sp.cash],['UPI',sp.upi],['Card',sp.card],['Bank',sp.bank]].forEach(([k,v])=>{if(v>0)pmx[k]=(pmx[k]||0)+v})});
+ return `<div class="grid">${card('Sales today',inr(T.sales))}${card('Transactions',T.sl.length)}${card('Inventory value',inr(L.invVal()))}${card('Parchi records',String((S.parchiRecords||[]).length))}</div>
  <div class="card" style="margin-top:12px"><h3>Top products today</h3>${T.top.length?T.top.map(t=>`<div class="row"><span>${esc(t[0])}</span><b>${t[1]} sold</b></div>`).join(''):'<div class="empty">No sales yet today.</div>'}</div>
  <div class="card"><h3>Payment methods today</h3>${Object.keys(pmx).length?Object.entries(pmx).map(x=>`<div class="row"><span>${x[0]}</span><b>${inr(x[1])}</b></div>`).join(''):'<div class="empty">No sales yet today.</div>'}</div>
  <p class="lbl">Sales, stock and balances are calculated from records. Profit is an estimate (selling price minus purchase cost, minus expenses).</p>`}
