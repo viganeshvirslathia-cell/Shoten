@@ -128,7 +128,7 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .invite-mode-btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .copy-box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:13px;word-break:break-word;margin:8px 0}
 
-/* New Barcode & Parchi OCR UI */
+/* Barcode & Parchi OCR UI */
 .tool-strip{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .scan-video-wrap{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000;margin:10px 0}
 .scan-video-wrap video{width:100%;max-height:240px;object-fit:cover;display:block}
@@ -458,9 +458,24 @@ const fmtRel=t=>{
   return fmtD(ts);
 };
 const initials=n=>(String(n||'S').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('')||'S').toUpperCase();
-const avatarInner=(name,photoURL)=>photoURL?`<img src="${esc(photoURL)}" alt="${esc(name)}" onerror="this.remove();this.parentNode.textContent='${esc(initials(name))}'">`:esc(initials(name));
+const avatarInner=(name,photoURL)=>{
+  const ini=esc(initials(name));
+  if(!photoURL)return ini;
+  return `<img src="${esc(photoURL)}" alt="${esc(name)}" data-ini="${ini}" onload="this.dataset.ok='1'" onerror="this.replaceWith(document.createTextNode(this.dataset.ini||'S'))">`;
+};
 const ACC={Cash:'cash',UPI:'upi',Card:'bank',Bank:'bank'};
 const normName=name=>String(name||'').trim().toLowerCase();
+
+function sanitizeForCloud(state){
+  const copy=typeof structuredClone==='function'?structuredClone(state):JSON.parse(JSON.stringify(state));
+  if(Array.isArray(copy.parchiRecords)){
+    copy.parchiRecords=copy.parchiRecords.map(rec=>{
+      const {photoDataUrl,...rest}=rec||{};
+      return {...rest,hasPhoto:!!photoDataUrl};
+    });
+  }
+  return copy;
+}
 
 function activeAdminLogs(grp){
   const now=Date.now();
@@ -541,6 +556,11 @@ function normalizeState(raw){
     ...p,
     barcode:p && typeof p.barcode==='string' ? p.barcode.trim() : ''
   }));
+  const existingPhotos=new Map((S?.parchiRecords||[]).filter(r=>r&&r.id&&r.photoDataUrl).map(r=>[r.id,r.photoDataUrl]));
+  const parchiRecords=(Array.isArray(raw.parchiRecords)?raw.parchiRecords:[]).map(r=>({
+    ...r,
+    photoDataUrl:(r&&r.photoDataUrl)||existingPhotos.get(r&&r.id)||''
+  }));
   return {
     shop:{...base.shop,...(raw.shop&&typeof raw.shop==='object'?raw.shop:{})},
     theme:['auto','light','dark'].includes(raw.theme)?raw.theme:'auto',
@@ -558,7 +578,7 @@ function normalizeState(raw){
     expenses:Array.isArray(raw.expenses)?raw.expenses:[],
     cpay:Array.isArray(raw.cpay)?raw.cpay:[],
     spay:Array.isArray(raw.spay)?raw.spay:[],
-    parchiRecords:Array.isArray(raw.parchiRecords)?raw.parchiRecords:[],
+    parchiRecords,
     community:normalizeCommunity(raw.community)
   };
 }
@@ -647,12 +667,11 @@ async function syncAppBadge(unreadCount) {
     } catch (_) {}
   }
 
-  if (navigator.serviceWorker?.controller) {
+  if ('serviceWorker' in navigator) {
     try {
-      navigator.serviceWorker.controller.postMessage({
-        type: 'SET_BADGE',
-        count
-      });
+      const reg = await navigator.serviceWorker.ready;
+      const target = navigator.serviceWorker.controller || reg.active;
+      target?.postMessage({ type: 'SET_BADGE', count });
     } catch (_) {}
   }
 }
@@ -931,7 +950,9 @@ const save = () => {
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
     localStorage.setItem("shoten_local_updated_at", String(Date.now()));
-  } catch(e) {}
+  } catch(e) {
+    toast("Device storage full — export backup or remove old parchi photos");
+  }
 
   if (window.shotenSyncProfileName) {
     window.shotenSyncProfileName(S.shop.name || "My Shop");
@@ -1087,7 +1108,7 @@ function modal(title,body,okLabel,fn,opts={}){
 const v=id=>{const el=$('#'+id);return el?el.value:''};
 
 /* =========================================================================
-   NEW FEATURE 1: ShotenBarcode (Auto-Sell, Stock-In, Camera + 1.5s Debounce)
+   ShotenBarcode (Auto-Sell, Stock-In, Camera + 1.5s Debounce)
    ========================================================================= */
 let scanStream = null;
 let scanRaf = null;
@@ -1271,7 +1292,7 @@ const ShotenBarcode = {
 };
 
 /* =========================================================================
-   NEW FEATURE 2: ShotenParchiOCR (Camera Take Photo, Lazy Tesseract, Save)
+   ShotenParchiOCR (Camera Take Photo, Lazy Tesseract, Save)
    ========================================================================= */
 let tesseractPromise = null;
 function loadTesseract(){
@@ -1724,9 +1745,11 @@ expense(){const cats=['Electricity','Rent','Salary','Transport','Packaging','Mai
 purchase(){if(!S.suppliers.length||!S.products.length){toast('Add a supplier and a product first');return}
  modal('Record purchase',sel('s','Supplier',S.suppliers.map(x=>[x.id,x.name]))+sel('p','Product',S.products.map(x=>[x.id,x.name]))+fld('q','Quantity','number','','min=1 step=any inputmode=decimal')+fld('r','Price per unit (₹)','number','','min=0 step=any inputmode=decimal')+sel('st','Payment status',[['unpaid','Unpaid — add to supplier Udhaar'],['paid','Paid now'],['part','Part paid']])+`<div id="pa" style="display:none">${fld('pamt','Amount paid now (₹)','number','','min=0 step=any inputmode=decimal')}</div>`+sel('m','Paid via',['Cash','UPI','Bank']),'Save',()=>{
  const q=num(v('q')),r=num(v('r')),tot=q*r,st=v('st');if(!(q>0))return'Enter a quantity above zero.';if(!(r>=0))return'Enter a valid price.';
- let paid=st==='paid'?tot:st==='part'?num(v('pamt')):0;if(!(paid>=0)||paid>tot)return'Amount paid must be between 0 and '+inr(tot)+'.';if(paid>0&&L.bal()[ACC[v('m')]]<paid)return'Not enough '+v('m')+' balance.';
+ let paid=st==='paid'?tot:st==='part'?num(v('pamt')):0;if(!Number.isFinite(paid)||paid<0||paid>tot)return'Amount paid must be between 0 and '+inr(tot)+'.';if(paid>0&&L.bal()[ACC[v('m')]]<paid)return'Not enough '+v('m')+' balance.';
  const prod=S.products.find(x=>x.id===v('p'));if(!prod)return'Select a valid product.';
- prod.stock+=q;S.purchases.push({id:uid(),t:Date.now(),sid:v('s'),pid:v('p'),qty:q,rate:r,total:tot,paid,method:v('m')});toast('Purchase recorded')});
+ const sup=S.suppliers.find(x=>x.id===v('s'));if(!sup)return'Select a valid supplier.';
+ prod.stock=(+prod.stock||0)+q;if(r>0)prod.cost=r;
+ S.purchases.push({id:uid(),t:Date.now(),sid:sup.id,pid:prod.id,qty:q,rate:r,total:tot,paid,method:v('m')});toast('Purchase recorded')});
  $('#st').onchange=e=>$('#pa').style.display=e.target.value==='part'?'block':'none'},
 createGroup(){
   const comm=S.community||(S.community=emptyCommunity());
@@ -1789,7 +1812,7 @@ assignCategory(){
   );
 }};
 
-const cartTotal=()=>cart.reduce((a,i)=>a+i.qty*i.price,0);
+const cartTotal=()=>cart.reduce((a,i)=>a+i.qty*(Number.isFinite(+i.price)?+i.price:0),0);
 const splitSum=()=>['cash','upi','card','bank','udhaar'].reduce((a,k)=>a+(+splitVal[k]||0),0);
 function syncSplitInputsFromState(){
   ['cash','upi','card','bank','udhaar'].forEach(k=>{
@@ -1807,8 +1830,9 @@ function syncCartTotalsInPlace(){
   cart.forEach((item,idx)=>{
     const unitEl=$('#cartUnit_'+idx);
     const lineEl=$('#cartLine_'+idx);
-    if(unitEl)unitEl.textContent=inr(item.price)+' each';
-    if(lineEl)lineEl.textContent=inr(item.qty*item.price);
+    const price=Number.isFinite(+item.price)?+item.price:0;
+    if(unitEl)unitEl.textContent=inr(price)+' each';
+    if(lineEl)lineEl.textContent=inr(item.qty*price);
   });
   const totEl=$('#billTotal');
   if(totEl)totEl.textContent=inr(cartTotal());
@@ -2546,7 +2570,7 @@ toggle(d){openIds[d.id]=!openIds[d.id];render()},
 done(){if(busy)return;busy=true;try{
  if(!cart.length)return toast('Add at least one item');
  const name=v('cn').trim();
- for(const i of cart){const p=S.products.find(x=>x.id===i.pid);if(!p)return toast('Product no longer exists: '+i.name);if(!(i.qty>0)||!(i.price>=0))return toast('Check quantity and price');if(i.qty>p.stock)return toast('Not enough stock: '+p.name)}
+ for(const i of cart){const p=S.products.find(x=>x.id===i.pid);if(!p)return toast('Product no longer exists: '+i.name);if(!Number.isFinite(+i.qty)||!(i.qty>0)||!Number.isFinite(+i.price)||!(i.price>=0))return toast('Check quantity and price');if(i.qty>p.stock)return toast('Not enough stock: '+p.name)}
  const total=cartTotal();
  let splits,methodLabel;
  if(pm==='Split'){
@@ -2646,7 +2670,17 @@ lang(){
     }
   );
 },
-export(){const a=document.createElement('a');a.href='data:application/json,'+encodeURIComponent(JSON.stringify(S,null,1));a.download='shoten-backup.json';a.click()},
+export(){
+  const json=JSON.stringify(S,null,1);
+  if(json.length>900000)toast('Large backup (includes parchi photos) — downloading');
+  const blob=new Blob([json],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='shoten-backup.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+},
 ask(d){const T=L.today(),o=L.owed();const A={
  sold:'You sold '+inr(T.sales)+' today in '+T.sl.length+' bill(s).',
  restock:(()=>{const l=S.products.filter(p=>p.stock<=p.min);return l.length?'Restock: '+l.map(p=>p.name+' ('+p.stock+' left)').join(', ')+'.':'Nothing needs restocking right now.'})(),
@@ -3853,7 +3887,7 @@ async function initCloud() {
 
         window.shotenCloudSave = async (data) => {
           await setDoc(cloudRef(user), {
-            data: data,
+            data: sanitizeForCloud(data),
             updatedAt: Date.now()
           });
         };
