@@ -554,6 +554,8 @@ function seed(){
   };
 }
 
+let S = seed();
+
 function normalizeState(raw){
   const base=seed();
   if(!raw||typeof raw!=='object')return base;
@@ -588,7 +590,6 @@ function normalizeState(raw){
   };
 }
 
-let S;
 try{S=normalizeState(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=seed()}
 
 const RT={
@@ -619,6 +620,9 @@ const RT={
 
 let activeChatMessage = null;
 let activeBannerMessage = null;
+let tab='home',sub=null,cart=[],pm='Cash',splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0},busy=false,openIds={},ask=[];
+let commTab='chats',commQuery='',chatWith=null,openGroupId=null,removeMemberMode=false;
+let act = {};
 
 function pruneExpiredInbox(){
   const cutoff = Date.now() - INBOX_TTL_MS;
@@ -738,7 +742,7 @@ function openChatForMessage(msg) {
     return;
   }
   const peerUid = msg.peerUid || msg.senderId;
-  if (peerUid && peerUid !== RT.myUid) {
+  if (peerUid && peerUid !== RT.myUid && typeof act.openRtChat === 'function') {
     tab = 'more';
     sub = 'comm';
     commTab = 'chats';
@@ -779,14 +783,6 @@ if ('serviceWorker' in navigator) {
     if (msg.type === 'OPEN_CHAT') {
       shotenOpenTargetChat(msg);
     }
-  });
-}
-
-const shotenUrlParams = new URLSearchParams(window.location.search);
-if (shotenUrlParams.get('peerUid') || shotenUrlParams.get('groupId')) {
-  shotenOpenTargetChat({
-    peerUid: shotenUrlParams.get('peerUid'),
-    groupId: shotenUrlParams.get('groupId')
   });
 }
 
@@ -1084,16 +1080,15 @@ points:()=>{
 },
 findCust:n=>S.customers.find(c=>c.name.trim().toLowerCase()===n.trim().toLowerCase())};
 
-let tab='home',sub=null,cart=[],pm='Cash',splitVal={cash:0,upi:0,card:0,bank:0,udhaar:0},busy=false,openIds={},ask=[];
-let commTab='chats',commQuery='',chatWith=null,openGroupId=null,removeMemberMode=false;
 const IC={home:'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',book:'M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM9 8h6',more:'M5 12h.01M12 12h.01M19 12h.01'};
 const ico=n=>`<svg viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
-const toast=m=>{const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(toast.i);toast.i=setTimeout(()=>el.classList.remove('on'),2400)};
+const toast=m=>{const el=$('#toast');if(!el)return;el.textContent=m;el.classList.add('on');clearTimeout(toast.i);toast.i=setTimeout(()=>el.classList.remove('on'),2400)};
 const num=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:NaN};
 function fld(id,label,type='text',val='',x=''){return `<label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(val)}" ${x}>`}
 function sel(id,label,opts,v){return `<label for="${id}">${label}</label><select id="${id}">${opts.map(o=>{const [a,b]=Array.isArray(o)?o:[o,o];return `<option value="${esc(a)}" ${a===v?'selected':''}>${esc(b)}</option>`}).join('')}</select>`}
 function modal(title,body,okLabel,fn,opts={}){
   const m=$('#modal');
+  if(!m)return;
   const hideOk=!!opts.hideOk;
   m.innerHTML=`<div role="dialog" aria-label="${esc(title)}"><h2 style="margin-bottom:6px">${esc(title)}</h2>${body}<div class="err" id="err"></div><div class="${hideOk?'':'grid'}" style="${hideOk?'display:flex;justify-content:flex-end':''}"><button type="button" class="btn sec" id="mx">${esc(opts.cancelLabel||t('Cancel'))}</button>${hideOk?'':`<button type="button" class="btn ${opts.okCls||''}" id="mok">${esc(okLabel)}</button>`}</div></div>`;
   m.classList.add('on');
@@ -1112,9 +1107,6 @@ function modal(title,body,okLabel,fn,opts={}){
 }
 const v=id=>{const el=$('#'+id);return el?el.value:''};
 
-/* =========================================================================
-   ShotenBarcode (Auto-Sell, Stock-In, Camera + 1.5s Debounce)
-   ========================================================================= */
 let scanStream = null;
 let scanRaf = null;
 let lastScanCode = '';
@@ -1177,7 +1169,7 @@ const ShotenBarcode = {
           +fld('bc_cost','Purchase price (₹)','number','0','min=0 step=any inputmode=decimal')
           +fld('bc_price','Selling price (₹)','number','','min=0 step=any inputmode=decimal')
         +`</div>`
-        +fld('bc_qty',mode==='stock'?'Stock quantity to add':'Opening stock','number',mode==='stock'?'1':'1','min=0 step=any inputmode=decimal'),
+        +fld('bc_qty',mode==='stock'?'Stock quantity to add':'Opening stock','number','1','min=0 step=any inputmode=decimal'),
         'Save & Apply',
         ()=>{
           const existId=v('bc_exist');
@@ -1296,9 +1288,6 @@ const ShotenBarcode = {
   }
 };
 
-/* =========================================================================
-   ShotenParchiOCR (Camera Take Photo, Handwritten Note Details, Save)
-   ========================================================================= */
 let tesseractPromise = null;
 function loadTesseract(){
   if(window.Tesseract)return Promise.resolve(window.Tesseract);
@@ -1950,7 +1939,7 @@ function renderInboxFeedHtml(){
   }).join('')}</div>`;
 }
 
-const act={
+Object.assign(act, {
 noop(){},
 tab(d){tab=d.t;sub=d.s||null;render()},f(d){F[d.n](d.id)},
 sub(d){sub=d.s||null;render()},
@@ -2709,7 +2698,8 @@ ask(d){const T=L.today(),o=L.owed();const A={
  top:T.top.length?T.top[0][0]+' sold the most today ('+T.top[0][1]+' units).':'No sales yet today.',
  sup:'You owe suppliers '+inr(L.payable())+'.',
  sum:'Today: sales '+inr(T.sales)+', purchases '+inr(T.pur)+', expenses '+inr(T.exp)+', estimated profit '+inr(T.net)+'. Customers owe you '+inr(o.reduce((a,x)=>a+x[1],0))+'.'};
- ask.push([d.q,A[d.k]]);render()}};
+ ask.push([d.q,A[d.k]]);render()}
+});
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){const f=act[b.dataset.a];f&&f(b.dataset)}});
 document.addEventListener('change',e=>{
@@ -3244,7 +3234,7 @@ function set(){
     <div style="height:10px"></div>
     <button class="btn sec full" type="button" data-a="lang">Language: ${esc(langLabel)}</button>
     <div style="height:10px"></div>
-    <button class="btn sec full" type="button" onclick="window.shotenLogout()">Log out</button>
+    <button class="btn sec full" type="button" onclick="window.shotenLogout && window.shotenLogout()">Log out</button>
   </div>`;
 }
 
@@ -3254,14 +3244,16 @@ const SUN='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 
 function render(){
   const el=document.documentElement;
   S.theme==='auto'?el.removeAttribute('data-theme'):el.setAttribute('data-theme',S.theme);
-  $('#hn').textContent=S.shop.name;
+  const hn=$('#hn');if(hn)hn.textContent=S.shop.name;
   const tg=$('#tg');
-  tg.innerHTML=isDark()?SUN:MOON;
-  tg.setAttribute('aria-label',isDark()?'Switch to light mode':'Switch to dark mode');
-  $('#hc').textContent=inr(L.bal().cash);
+  if(tg){
+    tg.innerHTML=isDark()?SUN:MOON;
+    tg.setAttribute('aria-label',isDark()?'Switch to light mode':'Switch to dark mode');
+  }
+  const hc=$('#hc');if(hc)hc.textContent=inr(L.bal().cash);
   updateInboxBadge();
-  $('#app').innerHTML={home,bill,stock,khata,more}[tab]();
-  $('#nav').innerHTML=[['home','Home'],['bill','Bill'],['box','Stock','stock'],['book','Khata','khata'],['more','More']].map(n=>{const t=n[2]||n[0];return `<button type="button" class="${tab===t?'on':''}" data-a="tab" data-t="${t}" aria-label="${n[1]}">${ico(n[0])}${n[1]}</button>`}).join('');
+  const appEl=$('#app');if(appEl)appEl.innerHTML={home,bill,stock,khata,more}[tab]();
+  const navEl=$('#nav');if(navEl)navEl.innerHTML=[['home','Home'],['bill','Bill'],['box','Stock','stock'],['book','Khata','khata'],['more','More']].map(n=>{const t=n[2]||n[0];return `<button type="button" class="${tab===t?'on':''}" data-a="tab" data-t="${t}" aria-label="${n[1]}">${ico(n[0])}${n[1]}</button>`}).join('');
   if(tab==='bill')res();
   if(tab==='more'&&sub==='comm'){
     if(commTab==='chats'){
@@ -3314,6 +3306,14 @@ const languageCode = LANGUAGES[savedLanguage]
 S.language = languageCode;
 applyTranslations(languageCode);
 render();
+
+const shotenUrlParams = new URLSearchParams(window.location.search);
+if (shotenUrlParams.get('peerUid') || shotenUrlParams.get('groupId')) {
+  shotenOpenTargetChat({
+    peerUid: shotenUrlParams.get('peerUid'),
+    groupId: shotenUrlParams.get('groupId')
+  });
+}
 
 if (!navigator.onLine) {
   const status = document.getElementById("syncStatus");
@@ -3728,19 +3728,23 @@ async function initCloud() {
         const grpRef = doc(db, "communityGroups", inv.groupId);
         const grpSnap = await getDoc(grpRef);
 
+        let mergedGrp;
         if (grpSnap.exists()) {
           const gData = grpSnap.data() || {};
           const updatedInvites = (Array.isArray(gData.invites) ? gData.invites : []).map((x) =>
             x.id === inv.id ? { ...x, status: "accepted" } : x
           );
-          await setDoc(grpRef, {
-            memberUids: arrayUnion(user.uid),
-            memberNames: arrayUnion(myName),
+          mergedGrp = normalizeGroup({
+            ...gData,
+            id: inv.groupId,
+            memberUids: Array.from(new Set([...(gData.memberUids || []), user.uid])),
+            memberNames: Array.from(new Set([...(gData.memberNames || []), myName])),
             invites: updatedInvites,
             updatedAt: Date.now()
-          }, { merge: true });
+          });
+          await setDoc(grpRef, mergedGrp, { merge: true });
         } else {
-          await setDoc(grpRef, {
+          mergedGrp = normalizeGroup({
             id: inv.groupId,
             name: inv.groupName || "Group",
             adminUid: inv.fromUid || null,
@@ -3757,8 +3761,13 @@ async function initCloud() {
             }],
             messages: [],
             updatedAt: Date.now()
-          }, { merge: true });
+          });
+          await setDoc(grpRef, mergedGrp, { merge: true });
         }
+
+        const idx = RT.sharedGroups.findIndex((g) => g.id === mergedGrp.id);
+        if (idx === -1) RT.sharedGroups.push(mergedGrp);
+        else RT.sharedGroups[idx] = mergedGrp;
       };
 
       window.shotenWatchGroupMsgs = (groupId) => {
