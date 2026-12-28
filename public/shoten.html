@@ -24,7 +24,7 @@ header>div:first-child{min-width:0;flex:1}
 header h1{font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header small{opacity:.7;display:block;font-size:11px}
 .hdr-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}
 .hdr-top-row{display:flex;align-items:center;gap:10px}
-.hdr-sub-row{display:flex;justify-content:flex-end;width:100%}
+.hdr-sub-row{display:flex;justify-content:flex-end;align-items:center;gap:10px;width:100%}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--hd);z-index:10}
 .tg{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid #F7E7CF55;background:transparent;color:var(--hdt);cursor:pointer;display:grid;place-items:center;padding:0}.tg:active{transform:scale(.92)}.tg svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hdr-badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--or);color:#fff;font-size:11px;font-weight:700;display:none;place-items:center;line-height:1;border:2px solid var(--hd)}
@@ -128,14 +128,13 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .invite-mode-btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .copy-box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:13px;word-break:break-word;margin:8px 0}
 
-/* Barcode & Parchi OCR UI */
 .tool-strip{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .scan-video-wrap{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000;margin:10px 0}
 .scan-video-wrap video{width:100%;max-height:240px;object-fit:cover;display:block}
 .ocr-line-row{display:grid;grid-template-columns:1.5fr .7fr .8fr auto;gap:6px;align-items:center;margin-bottom:8px}
 .ocr-line-row input{min-height:40px;padding:6px 8px;font-size:13px}
 .parchi-photo-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-.parchi-thumb{width:100%;max-height:190px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:var(--card);margin-top:8px;display:none}
+.parchi-thumb{width:100%;max-height:210px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:var(--card);margin-top:8px;display:none}
 .parchi-thumb.on{display:block}
 .parchi-record-thumb{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex-shrink:0}
 @media(min-width:700px){.qa{grid-template-columns:repeat(4,1fr)}}
@@ -156,6 +155,12 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
       </button>
     </div>
     <div class="hdr-sub-row">
+      <button id="camBtn" class="tg" data-a="openCameraMenu" type="button" aria-label="Camera tools" title="Scan QR / Barcode or Parchi">
+        <svg viewBox="0 0 24 24">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+      </button>
       <button id="inboxBtn" class="tg" data-a="openInbox" type="button" aria-label="Messages" title="Messages">
         <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span id="inboxBadge" class="hdr-badge">0</span>
@@ -1226,9 +1231,9 @@ const ShotenBarcode = {
   openScannerModal(mode='sell'){
     const hasDetector=('BarcodeDetector' in window);
     modal(
-      mode==='stock'?'Barcode Stock-In':'Barcode Auto-Sell',
+      mode==='stock'?'Barcode Stock-In':'QR / Barcode Scan',
       `<p class="lbl">Scan with a USB/Bluetooth barcode scanner, enter code manually, or use camera${hasDetector?'':' (manual/USB fallback active)'}.</p>`
-      +fld('bc_manual','Barcode / SKU','text','','placeholder="Scan or type barcode..." autocomplete="off"')
+      +fld('bc_manual','Barcode / QR code','text','','placeholder="Scan or type barcode..." autocomplete="off"')
       +(hasDetector?`<div class="scan-video-wrap"><video id="bcVideo" playsinline muted autoplay></video></div>`:'')
       +`<div class="tool-strip"><button type="button" class="btn sec sm" id="bcSubmitBtn">Apply Code</button>${hasDetector?`<button type="button" class="btn sec sm" id="bcCamBtn">Start Camera</button>`:''}</div>`,
       'Close',
@@ -1292,7 +1297,7 @@ const ShotenBarcode = {
 };
 
 /* =========================================================================
-   ShotenParchiOCR (Camera Take Photo, Lazy Tesseract, Save)
+   ShotenParchiOCR (Camera Take Photo, Handwritten Note Details, Save)
    ========================================================================= */
 let tesseractPromise = null;
 function loadTesseract(){
@@ -1356,8 +1361,8 @@ const ShotenParchiOCR = {
   },
   openModal(){
     modal(
-      'Parchi OCR Scanner',
-      `<p class="lbl">Take a photo of the parchi, choose from gallery, or paste receipt lines below.</p>`
+      'Parchi (Paper Note)',
+      `<p class="lbl">Click photo of your handwritten paper note, enter what was sold (e.g. Flower 5 x 100), and save to Shoten.</p>`
       +`<label for="ocrFile">Photo of parchi</label>`
       +`<input id="ocrFile" type="file" accept="image/*" style="display:none">`
       +`<input id="ocrCamera" type="file" accept="image/*" capture="environment" style="display:none">`
@@ -1368,13 +1373,13 @@ const ShotenParchiOCR = {
       +`</div>`
       +`<img id="ocrPreview" class="parchi-thumb" alt="Parchi preview">`
       +`<div id="ocrStatus" class="lbl" style="margin-top:6px;color:var(--or)"></div>`
-      +`<label for="ocrRaw">Extracted / raw text</label><textarea id="ocrRaw" placeholder="e.g. Sugar 2 x 45&#10;Tea leaf 1 x 120&#10;Ramesh 350"></textarea>`
+      +`<label for="ocrRaw">Paper note items & amounts</label><textarea id="ocrRaw" placeholder="e.g. Flower 5 x 100&#10;Sugar 2 x 45&#10;Ramesh 350"></textarea>`
       +`<div class="tool-strip" style="margin-top:8px"><button type="button" class="btn sec sm" id="ocrParseBtn">Parse Lines</button></div>`
       +`<div id="ocrRows"></div>`
-      +fld('ocrNote','Party / reference note (optional)','','','placeholder="e.g. Supplier or slip number"')
+      +fld('ocrNote','Note / party / reference','','','placeholder="e.g. Sold in cash, wedding order"')`
       +`<div class="grid" style="margin-top:10px">`
-        +`<button type="button" class="btn" id="ocrSaveStock">Save to Stock</button>`
-        +`<button type="button" class="btn sec" id="ocrSaveRecord">Save Parchi Record</button>`
+        +`<button type="button" class="btn" id="ocrSaveSale">Save to Sales</button>`
+        +`<button type="button" class="btn sec" id="ocrSaveRecord">Save Parchi Only</button>`
       +`</div>`,
       'Close',
       ()=>null,
@@ -1430,13 +1435,13 @@ const ShotenParchiOCR = {
       statusEl.textContent='Loading OCR engine...';
       try{
         const Tess=await loadTesseract();
-        statusEl.textContent='Recognizing parchi text...';
+        statusEl.textContent='Reading parchi text...';
         const {data}=await Tess.recognize(file,'eng');
         rawEl.value=(data && data.text || '').trim();
         renderRows(ShotenParchiOCR.parseLines(rawEl.value));
-        statusEl.textContent='Done — review and edit lines before saving.';
+        statusEl.textContent='Done — review or edit item, qty & price before saving.';
       }catch(err){
-        statusEl.textContent='OCR failed — photo kept; paste or type text manually.';
+        statusEl.textContent='OCR unavailable — photo kept; type or edit items manually.';
       }
     };
 
@@ -1475,27 +1480,29 @@ const ShotenParchiOCR = {
       if(S.parchiRecords.length>60)S.parchiRecords=S.parchiRecords.slice(0,60);
     };
 
-    $('#ocrSaveStock').onclick=()=>{
+    $('#ocrSaveSale').onclick=()=>{
       let items=collectRows();
       if(!items.length && rawEl.value.trim())items=ShotenParchiOCR.parseLines(rawEl.value);
       if(!items.length && !photoDataUrl)return toast('Take a photo or enter parchi details first');
-      let added=0;
-      items.forEach(it=>{
-        const qty=it.qty>0?it.qty:1;
-        let prod=S.products.find(p=>p.name.toLowerCase()===it.name.toLowerCase());
-        if(prod){
-          prod.stock=(+prod.stock||0)+qty;
-          if(it.rate>0)prod.cost=it.rate;
-        }else{
-          S.products.push({id:uid(),name:it.name,barcode:'',cost:it.rate||0,price:it.rate?Math.round(it.rate*1.2):1,stock:qty,min:5});
-        }
-        added+=1;
-      });
-      persistParchiRecord('stock',items,rawEl.value,v('ocrNote'));
+      const note=v('ocrNote').trim();
+      const total=items.reduce((sum,it)=>sum+((it.qty||1)*(it.rate||0)),0);
+      if(total>0){
+        S.sales.push({
+          id:uid(),
+          t:Date.now(),
+          items:items.map(it=>({pid:null,name:it.name,qty:it.qty||1,price:it.rate||0,cost:0})),
+          total,
+          method:'Cash',
+          splits:{cash:total,upi:0,card:0,bank:0,udhaar:0},
+          cid:null,
+          note
+        });
+      }
+      persistParchiRecord('sale',items,rawEl.value,note);
       save();
       $('#modal').classList.remove('on');
       render();
-      toast('Saved parchi & updated '+added+' stock item(s)');
+      toast('Parchi saved to sales & database ('+inr(total)+')');
     };
 
     $('#ocrSaveRecord').onclick=()=>{
@@ -1522,8 +1529,8 @@ const ShotenParchiOCR = {
       'Parchi · '+fmtD(rec.t)+' '+fmtT(rec.t),
       (rec.photoDataUrl?`<img src="${rec.photoDataUrl}" class="parchi-thumb on" alt="Saved parchi">` : '')
       +(rec.note?`<p class="lbl" style="margin-top:8px">Note: <b>${esc(rec.note)}</b></p>`:'')
-      +`<div class="card" style="margin-top:8px">${itemsHtml}</div>`
-      +(rec.rawText?`<label>Raw text</label><div class="copy-box">${esc(rec.rawText)}</div>`:''),
+      +`<div class="card" style="margin-top:8px">${itemsHtml}<div class="row"><b>Total</b><b>${inr(rec.total||0)}</b></div></div>`
+      +(rec.rawText?`<label>Raw note text</label><div class="copy-box">${esc(rec.rawText)}</div>`:''),
       'Close',
       ()=>null,
       {hideOk:true,cancelLabel:'Close'}
@@ -1948,6 +1955,20 @@ noop(){},
 tab(d){tab=d.t;sub=d.s||null;render()},f(d){F[d.n](d.id)},
 sub(d){sub=d.s||null;render()},
 openCommTool(){tab='more';sub='comm';commTab='chats';chatWith=null;openGroupId=null;removeMemberMode=false;RT.unreadAlerts=0;updateInboxBadge();render()},
+openCameraMenu(){
+  modal(
+    'Camera Tools',
+    `<div style="display:grid;gap:10px;margin-top:6px">
+      <button type="button" class="btn full" data-a="camPickBarcode">QR / Barcode Scan</button>
+      <button type="button" class="btn sec full" data-a="camPickParchi">Parchi (Paper Note)</button>
+    </div>`,
+    '',
+    ()=>{},
+    {hideOk:true,cancelLabel:'Cancel'}
+  );
+},
+camPickBarcode(){$('#modal').classList.remove('on');ShotenBarcode.openScannerModal('sell')},
+camPickParchi(){$('#modal').classList.remove('on');ShotenParchiOCR.openModal()},
 openBarcodeSell(){ShotenBarcode.openScannerModal('sell')},
 openBarcodeStock(){ShotenBarcode.openScannerModal('stock')},
 openParchiOCR(){ShotenParchiOCR.openModal()},
@@ -2789,8 +2810,6 @@ function home(){
       <button type="button" data-a="f" data-n="expense"><b>＋</b>Add expense</button>
       <button type="button" data-a="tab" data-t="stock"><b>▦</b>Inventory</button>
       <button type="button" data-a="openCommTool"><b>◎</b>Community</button>
-      <button type="button" data-a="openBarcodeSell"><b>|||</b>Scan Bill</button>
-      <button type="button" data-a="openParchiOCR"><b>✎</b>Parchi OCR</button>
       <button type="button" data-a="tab" data-t="more"><b>•••</b>More tools</button>
     </div>
 
@@ -3077,11 +3096,6 @@ function bill(){
   const splitRows=[['cash','Cash'],['upi','UPI'],['card','Card'],['bank','Bank']];
 
   return `
-    <div class="tool-strip">
-      <button type="button" class="btn sec sm" data-a="openBarcodeSell">Scan Barcode (Auto-Sell)</button>
-      <button type="button" class="btn sec sm" data-a="openParchiOCR">Parchi OCR</button>
-    </div>
-
     <div class="card">
       <label for="srch" style="margin-top:0">Find product</label>
       <input id="srch" placeholder="Search products or SKU" autocomplete="off">
@@ -3171,10 +3185,10 @@ function bill(){
   `;
 }
 
-function stock(){return `<div class="grid" style="margin-bottom:10px"><button type="button" class="btn" data-a="f" data-n="product">Add product</button>${card('Inventory value',inr(L.invVal()))}</div><div class="tool-strip" style="justify-content:space-between"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sec sm" type="button" data-a="openBarcodeStock">Barcode Stock-In</button><button class="btn sec sm" type="button" data-a="openParchiOCR">Parchi OCR</button></div><button class="btn red sm" type="button" data-a="delAllStock">Delete all stock</button></div><div class="card">${S.products.length?S.products.map(p=>{const [s,c]=L.status(p);return `<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">Sell ${inr(p.price)} · Cost ${inr(p.cost)} · ${p.stock} units${p.barcode?' · SKU '+esc(p.barcode):''}</div></div><div style="text-align:right">${bg(s,c)}<div class="stk-acts"><button type="button" class="btn sec sm" data-a="f" data-n="editProduct" data-id="${p.id}">Edit</button><button type="button" class="btn sec sm" data-a="f" data-n="restock" data-id="${p.id}">+ Stock</button></div></div></div>`}).join(''):'<div class="empty">No products yet. Add your first product.</div>'}</div>`}
+function stock(){return `<div class="grid" style="margin-bottom:10px"><button type="button" class="btn" data-a="f" data-n="product">Add product</button>${card('Inventory value',inr(L.invVal()))}</div><div class="tool-strip" style="justify-content:flex-end"><button class="btn red sm" type="button" data-a="delAllStock">Delete all stock</button></div><div class="card">${S.products.length?S.products.map(p=>{const [s,c]=L.status(p);return `<div class="row"><div><b>${esc(p.name)}</b><div class="lbl">Sell ${inr(p.price)} · Cost ${inr(p.cost)} · ${p.stock} units${p.barcode?' · SKU '+esc(p.barcode):''}</div></div><div style="text-align:right">${bg(s,c)}<div class="stk-acts"><button type="button" class="btn sec sm" data-a="f" data-n="editProduct" data-id="${p.id}">Edit</button><button type="button" class="btn sec sm" data-a="f" data-n="restock" data-id="${p.id}">+ Stock</button></div></div></div>`}).join(''):'<div class="empty">No products yet. Add your first product.</div>'}</div>`}
 
 function khata(){
- return `<div class="grid" style="margin-bottom:12px"><button type="button" class="btn" data-a="f" data-n="customer">Add customer</button>${card('Customers',String(S.customers.length))}</div><div class="tool-strip"><button type="button" class="btn sec sm" data-a="openParchiOCR">Take Parchi Photo</button></div><div class="card">${S.customers.length?S.customers.map(c=>{const b=L.custBal(c),op=openIds[c.id];
+ return `<div class="grid" style="margin-bottom:12px"><button type="button" class="btn" data-a="f" data-n="customer">Add customer</button>${card('Customers',String(S.customers.length))}</div><div class="card">${S.customers.length?S.customers.map(c=>{const b=L.custBal(c),op=openIds[c.id];
  const led=[...S.sales.filter(s=>s.cid===c.id&&saleUdhaarAmt(s)>0).map(s=>[s.t,s.splits?'Sale ('+s.method+')':'Sale',saleUdhaarAmt(s)]),...S.cpay.filter(p=>p.cid===c.id).map(p=>[p.t,'Paid via '+p.method,-p.amt])].sort((a,b)=>b[0]-a[0]);
  return `<div class="row" style="flex-wrap:wrap"><div data-a="toggle" data-id="${c.id}" style="cursor:pointer;flex:1"><b>${esc(c.name)}</b><div class="lbl">${esc(c.phone||'No phone')} · ${op?'Hide':'Show'} ledger</div></div><div style="text-align:right"><b class="${b>0?'r':'g'}">${inr(b)}</b><br>${b>0?`<button type="button" class="btn sm" data-a="f" data-n="collect" data-id="${c.id}">Collect</button>`:bg('Settled')}</div>
  ${op?`<div style="width:100%;font-size:13px">${c.open?`<div class="row"><span>Opening balance</span><span>${inr(c.open)}</span></div>`:''}${led.map(l=>`<div class="row"><span>${fmtD(l[0])} · ${esc(l[1])}</span><span class="${l[2]<0?'g':'r'}">${l[2]<0?'−':'+'}${inr(Math.abs(l[2]))}</span></div>`).join('')||(c.open?'':'<div class="empty">No activity yet.</div>')}</div>`:''}</div>`}).join(''):'<div class="empty">No customers yet.</div>'}</div>`}
