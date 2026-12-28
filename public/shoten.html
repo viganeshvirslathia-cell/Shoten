@@ -16,7 +16,6 @@ body{
   font:15px/1.45 'IBM Plex Sans',system-ui,sans-serif;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:calc(84px + env(safe-area-inset-bottom,0px));
-  visibility:hidden;
 }
 h1,h2,h3,.big{font-family:Fraunces,Georgia,serif;margin:0}
 header{background:var(--hd);color:var(--hdt);padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
@@ -196,6 +195,27 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 </div>
 
 <script>
+const showApp = () => {
+  if (document.body) document.body.style.visibility = "visible";
+};
+document.addEventListener("DOMContentLoaded", showApp);
+setTimeout(showApp, 1500);
+
+window.addEventListener("error", (e) => {
+  showApp();
+  const st = document.getElementById("syncStatus");
+  if (st && (!st.textContent || st.textContent.includes("Checking"))) {
+    st.textContent = "Offline — saved on this device";
+    st.style.color = "#DD5F2C";
+  }
+  console.error("Shoten error:", e?.message || e);
+});
+
+window.addEventListener("unhandledrejection", (e) => {
+  showApp();
+  console.error("Shoten rejection:", e?.reason || e);
+});
+
 const ADMIN_LOG_TTL_MS = 45 * 60 * 1000;
 const INBOX_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -380,7 +400,7 @@ let isTranslating = false;
 const ORIGINAL_TEXT = new WeakMap();
 
 function translatePage() {
-  if (isTranslating) return;
+  if (isTranslating || !document.body) return;
   isTranslating = true;
   try {
     const walker = document.createTreeWalker(
@@ -442,11 +462,13 @@ const translationObserver = new MutationObserver(() => {
   if (!isTranslating) translatePage();
 });
 
-translationObserver.observe(document.body, {
-  childList: true,
-  subtree: true,
-  characterData: true
-});
+if (document.body) {
+  translationObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true
+  });
+}
 
 const KEY='shoten_dashboard_v3',$=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3242,32 +3264,39 @@ const isDark=()=>S.theme==='dark'||(S.theme==='auto'&&matchMedia('(prefers-color
 const SUN='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',MOON='<svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/></svg>';
 
 function render(){
-  const el=document.documentElement;
-  S.theme==='auto'?el.removeAttribute('data-theme'):el.setAttribute('data-theme',S.theme);
-  const hn=$('#hn');if(hn)hn.textContent=S.shop.name;
-  const tg=$('#tg');
-  if(tg){
-    tg.innerHTML=isDark()?SUN:MOON;
-    tg.setAttribute('aria-label',isDark()?'Switch to light mode':'Switch to dark mode');
-  }
-  const hc=$('#hc');if(hc)hc.textContent=inr(L.bal().cash);
-  updateInboxBadge();
-  const appEl=$('#app');if(appEl)appEl.innerHTML={home,bill,stock,khata,more}[tab]();
-  const navEl=$('#nav');if(navEl)navEl.innerHTML=[['home','Home'],['bill','Bill'],['box','Stock','stock'],['book','Khata','khata'],['more','More']].map(n=>{const t=n[2]||n[0];return `<button type="button" class="${tab===t?'on':''}" data-a="tab" data-t="${t}" aria-label="${n[1]}">${ico(n[0])}${n[1]}</button>`}).join('');
-  if(tab==='bill')res();
-  if(tab==='more'&&sub==='comm'){
-    if(commTab==='chats'){
-      if(RT.activePeer){
-        renderPeerPresence();
-        renderRtMessages();
-      }else{
-        renderSearchMatches();
-      }
-    } else if(commTab==='groups' && openGroupId){
-      renderGroupMessages();
+  try {
+    const el=document.documentElement;
+    S.theme==='auto'?el.removeAttribute('data-theme'):el.setAttribute('data-theme',S.theme);
+    const hn=$('#hn');if(hn)hn.textContent=S.shop.name;
+    const tg=$('#tg');
+    if(tg){
+      tg.innerHTML=isDark()?SUN:MOON;
+      tg.setAttribute('aria-label',isDark()?'Switch to light mode':'Switch to dark mode');
     }
+    const hc=$('#hc');if(hc)hc.textContent=inr(L.bal().cash);
+    updateInboxBadge();
+    const viewFn={home,bill,stock,khata,more}[tab]||home;
+    const appEl=$('#app');if(appEl)appEl.innerHTML=viewFn();
+    const navEl=$('#nav');if(navEl)navEl.innerHTML=[['home','Home'],['bill','Bill'],['box','Stock','stock'],['book','Khata','khata'],['more','More']].map(n=>{const t=n[2]||n[0];return `<button type="button" class="${tab===t?'on':''}" data-a="tab" data-t="${t}" aria-label="${n[1]}">${ico(n[0])}${n[1]}</button>`}).join('');
+    if(tab==='bill')res();
+    if(tab==='more'&&sub==='comm'){
+      if(commTab==='chats'){
+        if(RT.activePeer){
+          renderPeerPresence();
+          renderRtMessages();
+        }else{
+          renderSearchMatches();
+        }
+      } else if(commTab==='groups' && openGroupId){
+        renderGroupMessages();
+      }
+    }
+    translatePage();
+  } catch (err) {
+    console.error("Render error:", err);
+  } finally {
+    showApp();
   }
-  translatePage();
 }
 
 setInterval(()=>{
@@ -3291,9 +3320,7 @@ window.shotenApplyCloudData = (data) => {
     applyTranslations(S.language);
   }
   render();
-  if (localStorage.getItem("shoten_offline_access") === "yes") {
-    document.body.style.visibility = "visible";
-  }
+  showApp();
 };
 
 const savedLanguage = localStorage.getItem(LANG_KEY) || S.language;
@@ -3323,9 +3350,7 @@ if (!navigator.onLine) {
   }
 }
 
-if (localStorage.getItem("shoten_offline_access") === "yes") {
-  document.body.style.visibility = "visible";
-}
+showApp();
 </script>
 
 <script type="module">
@@ -3347,14 +3372,10 @@ async function initCloud() {
   const status = document.getElementById("syncStatus");
 
   if (!navigator.onLine) {
-    if (localStorage.getItem("shoten_offline_access") === "yes") {
-      document.body.style.visibility = "visible";
-      if (status) {
-        status.textContent = t("Offline — saved on this device");
-        status.style.color = "#DD5F2C";
-      }
-    } else {
-      window.location.replace("./shoten-login.html");
+    showApp();
+    if (status) {
+      status.textContent = t("Offline — saved on this device");
+      status.style.color = "#DD5F2C";
     }
     return;
   }
@@ -3505,6 +3526,7 @@ async function initCloud() {
     }
 
     onAuthStateChanged(auth, async (user) => {
+      showApp();
       if (!user) {
         if (navigator.onLine) {
           localStorage.removeItem("shoten_offline_access");
@@ -3515,7 +3537,6 @@ async function initCloud() {
 
       RT.myUid = user.uid;
       localStorage.setItem("shoten_offline_access", "yes");
-      document.body.style.visibility = "visible";
 
       const urlP = new URLSearchParams(window.location.search);
       if (urlP.get("peerUid") || urlP.get("groupId")) {
@@ -3950,12 +3971,10 @@ async function initCloud() {
     });
   } catch (err) {
     console.warn("Firebase offline fallback:", err);
-    if (localStorage.getItem("shoten_offline_access") === "yes") {
-      document.body.style.visibility = "visible";
-      if (status) {
-        status.textContent = t("Offline — saved on this device");
-        status.style.color = "#DD5F2C";
-      }
+    showApp();
+    if (status) {
+      status.textContent = t("Offline — saved on this device");
+      status.style.color = "#DD5F2C";
     }
   }
 }
@@ -3992,7 +4011,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   deferredPrompt = e;
 });
 
-document.getElementById('installBtn').addEventListener('click', async () => {
+document.getElementById('installBtn')?.addEventListener('click', async () => {
   if (deferredPrompt) {
     deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
