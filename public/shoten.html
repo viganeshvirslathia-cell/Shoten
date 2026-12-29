@@ -269,8 +269,10 @@ const TRANSLATIONS = {
   "Stock": ["Stock", "स्टॉक", "اسٹاک", "স্টক", "స్టాక్", "साठा", "சரக்கு", "સ્ટોક"],
   "Khata": ["Khata", "खाता", "کھاتہ", "খাতা", "ఖాతా", "खाते", "கணக்கு", "ખાતું"],
   "More": ["More", "और", "مزید", "আরও", "మరిన్ని", "अधिक", "மேலும்", "વધુ"],
+  "Community": ["Community", "समुदाय", "کمیونٹی", "কমিউনিটি", "కమ్యూనిటీ", "समुदाय", "சமூகம்", "સમુદાય"],
   "Cancel": ["Cancel", "रद्द करें", "منسوخ کریں", "বাতিল করুন", "రద్దు చేయండి", "रद्द करा", "ரத்து செய்", "રદ કરો"],
-  "Save": ["Save", "सहेजें", "محفوظ کریں", "সংরক্ষণ করুন", "సేవ్ చేయండి", "जतन करा", "சேமி", "સાચવો"]
+  "Save": ["Save", "सहेजें", "محفوظ کریں", "সংরক্ষণ করুন", "సేవ్ చేయండి", "जतन करा", "சேமி", "સાચવો"],
+  "Reset all data": ["Reset all data", "सभी डेटा रीसेट करें", "تمام ڈیٹا ری سیٹ کریں", "সমস্ত ডেটা রিসেট করুন", "మొత్తం డేటాను రీసెట్ చేయండి", "सर्व डेटा रीसेट करा", "அனைத்து தரவையும் மீட்டமை", "બધો ડેટા રીસેટ કરો"]
 };
 
 function getCurrentLang() {
@@ -283,7 +285,7 @@ function t(key) {
   const codes = Object.keys(LANGUAGES);
   const idx = codes.indexOf(getCurrentLang());
   if (idx !== -1 && TRANSLATIONS[normalizedKey]) {
-    return TRANSLATIONS[normalizedKey][index] || normalizedKey;
+    return TRANSLATIONS[normalizedKey][idx] || normalizedKey;
   }
   return normalizedKey;
 }
@@ -967,7 +969,7 @@ const ShotenParchiOCR = {
       + `<label for="ocrFile">Photo of parchi</label><input id="ocrFile" type="file" accept="image/*" style="display:none"><input id="ocrCamera" type="file" accept="image/*" capture="environment" style="display:none">`
       + `<div class="parchi-photo-bar"><button type="button" class="btn sm" id="ocrTakePhotoBtn">Take Photo</button><button type="button" class="btn sec sm" id="ocrChooseFileBtn">Choose file</button><button type="button" class="btn sec sm" id="ocrClearPhotoBtn" style="display:none">Remove photo</button></div>`
       + `<img id="ocrPreview" class="parchi-thumb" alt="Parchi preview"><div id="ocrStatus" class="lbl" style="margin-top:6px;color:var(--or)"></div>`
-      + `<label for="ocrRaw">Paper note items & amounts</label><textarea id="ocrRaw" placeholder="e.g. Flower 5 x 100&#10;Sugar 2 x 45"></textarea>`
+      + `<label for="ocrRaw">Paper note items & amounts</label><textarea id="ocrRaw" placeholder="e.g. Flower 5 x 100&#10;Sugar 2 x 45&#10;Ramesh 350"></textarea>`
       + `<div class="tool-strip" style="margin-top:8px"><button type="button" class="btn sec sm" id="ocrParseBtn">Parse Lines</button></div><div id="ocrRows"></div>`
       + fld('ocrNote', 'Note / party / reference', '', '', 'placeholder="e.g. Sold in cash, wedding order"')
       + `<div class="grid" style="margin-top:10px"><button type="button" class="btn" id="ocrSaveSale">Save to Sales</button><button type="button" class="btn sec" id="ocrSaveRecord">Save Parchi Only</button></div>`,
@@ -1084,8 +1086,8 @@ function renderSearchMatches() {
   const candidates = (RT.users || []).filter(u => u.uid && u.uid !== RT.myUid);
   const list = q ? candidates.filter(u => normName(u.username).includes(q)) : candidates.slice(0, 8);
   if (!navigator.onLine) { box.innerHTML = '<div class="empty">Connect to internet to search logged-in Shoten users & live online status.</div>'; return; }
-  if (!candidates.length) { box.innerHTML = '<div class="empty">No other Shoten user has come online yet.</div>'; return; }
-  if (!list.length) { box.innerHTML = '<div class="empty">No user matches "' + esc(commQuery.trim()) + '".</div>'; return; }
+  if (!candidates.length) { box.innerHTML = '<div class="empty">No other Shoten user has come online yet. Log in with a second account on another device to test chat.</div>'; return; }
+  if (!list.length) { box.innerHTML = '<div class="empty">No user matches "' + esc(commQuery.trim()) + '". Available: ' + candidates.slice(0, 5).map(u => esc(u.username)).join(', ') + '</div>'; return; }
   box.innerHTML = list.map(u => `<div class="row" data-a="openRtChat" data-uid="${esc(u.uid)}" data-name="${esc(u.username)}" style="cursor:pointer"><div class="chat-item"><div class="av-wrap"><div class="av">${avatarInner(u.username, u.photoURL)}</div><span class="online-dot ${u.isOnline ? 'on' : ''}"></span></div><div class="chat-meta"><div class="chat-top"><b>${esc(u.username)}</b><span class="badge ${u.isOnline ? '' : 'w'}">${u.isOnline ? 'Online' : 'Offline'}</span></div><div class="chat-sub">${u.isOnline ? 'Online now' : 'Tap to open chat'}</div></div></div></div>`).join('');
 }
 
@@ -1171,7 +1173,7 @@ const F = {
   },
   createGroup() {
     const comm = S.community || (S.community = emptyCommunity()), myShop = getDisplayName();
-    modal('Create group', fld('gn', 'Group name') + '<p class="lbl" style="margin-top:8px">You will be the Admin.</p>', 'Create', () => {
+    modal('Create group', fld('gn', 'Group name') + '<p class="lbl" style="margin-top:8px">You will be the Admin. Both you and members can send invites; only you as Admin can delete all invitations.</p>', 'Create', () => {
       const gn = v('gn').trim(); if (!gn) return 'Enter a group name.';
       const newGrp = normalizeGroup({ id: uid(), name: gn, adminUid: RT.myUid || null, adminShop: myShop, memberUids: RT.myUid ? [RT.myUid] : [], memberNames: [myShop], invites: [], adminLogs: [{ id: uid(), text: 'Group "' + gn + '" created by ' + myShop, t: Date.now() }], messages: [] });
       comm.groups.push(newGrp);
@@ -1328,12 +1330,15 @@ Object.assign(act, {
     const myShop = getDisplayName(), shareText = buildGroupShareMessage(grp);
     let mode = 'individual', selectedUser = null, searchTimer = null;
     modal('Invite to ' + grp.name,
-      `<p class="lbl" style="margin-top:0">Group: <b>${esc(grp.name)}</b></p><div class="invite-mode-grid"><button type="button" class="invite-mode-btn on" id="modeIndivBtn">Individual</button><button type="button" class="invite-mode-btn" id="modeOthersBtn">Other people</button></div><div id="invIndivPane"><label for="invIndivName">Send to individual (search by name)</label><input id="invIndivName" placeholder="Write the person or shop name..." autocomplete="off"><div id="invSearchResults" class="inv-results" style="display:none"></div><div id="invSelectedWrap"></div></div><div id="invOthersPane" style="display:none"><label>Copy invite for other people in chats</label><div class="copy-box" id="invShareBox">${esc(shareText)}</div><button type="button" class="btn sec full" id="copyInviteBtn">Copy invite for chats</button></div>`,
+      `<p class="lbl" style="margin-top:0">Group: <b>${esc(grp.name)}</b></p><div class="invite-mode-grid"><button type="button" class="invite-mode-btn on" id="modeIndivBtn">Individual</button><button type="button" class="invite-mode-btn" id="modeOthersBtn">Other people</button></div><div id="invIndivPane"><label for="invIndivName">Send to individual (search by name)</label><input id="invIndivName" placeholder="Write the person or shop name..." autocomplete="off"><div id="invSearchResults" class="inv-results" style="display:none"></div><div id="invSelectedWrap"></div><div class="lbl" style="margin-top:8px">Select the exact matching profile from the list. If no one matches, no invitation will be sent.</div></div><div id="invOthersPane" style="display:none"><label>Copy invite for other people in chats</label><div class="copy-box" id="invShareBox">${esc(shareText)}</div><button type="button" class="btn sec full" id="copyInviteBtn">Copy invite for chats</button></div>`,
       'Send invite', async () => {
         if (mode === 'others') { try { await navigator.clipboard?.writeText(shareText); toast('Invite copied for chats'); } catch (_) { toast('Copy invite text from the box above'); } return; }
-        if (!selectedUser) return 'Please tap the exact person from the list.';
+        const rawName = v('invIndivName').trim();
+        if (!rawName) return 'Type a name to search for a Shoten user.';
+        if (!selectedUser) return 'Please tap the exact person from the list below to avoid sending to the wrong account.';
         if (selectedUser.uid === RT.myUid) return 'That is already your own account.';
-        if ((grp.memberUids || []).includes(selectedUser.uid)) return selectedUser.username + ' is already a member.';
+        if ((grp.memberUids || []).includes(selectedUser.uid) || (grp.memberNames || []).some(m => normName(m) === normName(selectedUser.username))) return selectedUser.username + ' is already a member of this group.';
+        if ((grp.invites || []).some(i => i.status === 'pending' && (i.toUid === selectedUser.uid || (!i.toUid && normName(i.toShop) === normName(selectedUser.username))))) return 'An invite is already pending for ' + selectedUser.username + '.';
         const newInv = { id: uid(), toShop: selectedUser.username, toUid: selectedUser.uid, toPhotoURL: selectedUser.photoURL || '', invitedBy: myShop, status: 'pending', t: Date.now() };
         grp.invites = [...(grp.invites || []), newInv];
         grp.adminLogs = [...(grp.adminLogs || []), { id: uid(), text: newInv.toShop + ' invited by ' + myShop, t: Date.now() }];
@@ -1342,39 +1347,48 @@ Object.assign(act, {
         toast('Invite sent to ' + newInv.toShop);
       }
     );
-    const mok = $('#mok'), nameInput = $('#invIndivName'), resultsBox = $('#invSearchResults'), selectedWrap = $('#invSelectedWrap');
+    const mok = $('#mok'), nameInput = $('#invIndivName'), resultsBox = $('#invSearchResults'), selectedWrap = $('#invSelectedWrap'), errBox = $('#err');
     const updateBtn = () => { if (!mok) return; mok.textContent = mode === 'others' ? 'Copy & close' : 'Send invite'; mok.disabled = mode === 'individual' && !selectedUser; };
     const renderSel = () => {
       if (!selectedWrap) return;
       if (!selectedUser) { selectedWrap.innerHTML = ''; return; }
-      selectedWrap.innerHTML = `<div class="inv-selected-card"><div class="av" style="width:38px;height:38px;font-size:13px">${avatarInner(selectedUser.username, selectedUser.photoURL)}</div><div class="inv-user-info"><div class="inv-user-name">${esc(selectedUser.username)}</div><div class="inv-user-sub">Selected</div></div><button type="button" class="btn sec sm" id="invClearSel">Change</button></div>`;
-      $('#invClearSel').onclick = () => { selectedUser = null; renderSel(); updateBtn(); };
+      const online = !!selectedUser.isOnline;
+      selectedWrap.innerHTML = `<div class="inv-selected-card"><div class="av-wrap" style="width:38px;height:38px"><div class="av" style="width:38px;height:38px;font-size:13px">${avatarInner(selectedUser.username, selectedUser.photoURL)}</div><span class="online-dot ${online ? 'on' : ''}"></span></div><div class="inv-user-info"><div class="inv-user-name">${esc(selectedUser.username)}</div><div class="inv-user-sub">Selected · ${online ? 'Online now' : 'Offline'}</div></div><button type="button" class="btn sec sm" id="invClearSel">Change</button></div>`;
+      $('#invClearSel').onclick = () => { selectedUser = null; renderSel(); renderMat(nameInput.value); updateBtn(); };
     };
     const renderMat = raw => {
-      const q = normName(raw); if (!q) { resultsBox.style.display = 'none'; return; }
+      const q = normName(raw); if (!q) { resultsBox.style.display = 'none'; resultsBox.innerHTML = ''; return; }
       const matches = (RT.users || []).filter(u => u.uid && u.uid !== RT.myUid && normName(u.username).includes(q));
       resultsBox.style.display = 'block';
-      resultsBox.innerHTML = matches.length ? matches.map(u => `<div class="inv-user-row ${selectedUser?.uid === u.uid ? 'selected' : ''}" data-pick-uid="${esc(u.uid)}"><div class="av" style="width:40px;height:40px;font-size:13px">${avatarInner(u.username, u.photoURL)}</div><div class="inv-user-info"><div class="inv-user-name">${esc(u.username)}</div></div>${u.isOnline ? bg('Online') : ''}</div>`).join('') : `<div class="inv-empty">No person found matching "${esc(raw.trim())}".</div>`;
+      resultsBox.innerHTML = matches.length ? matches.map(u => {
+        const alreadyMember = (grp.memberUids || []).includes(u.uid) || (grp.memberNames || []).some(m => normName(m) === normName(u.username));
+        const alreadyPending = (grp.invites || []).some(i => i.status === 'pending' && (i.toUid === u.uid || (!i.toUid && normName(i.toShop) === normName(u.username))));
+        const subText = alreadyMember ? 'Already in group' : alreadyPending ? 'Invite already pending' : (u.isOnline ? 'Online now' : 'Offline');
+        const badgeHtml = alreadyMember ? bg('Member') : alreadyPending ? bg('Pending', 'w') : (u.isOnline ? bg('Online') : '');
+        return `<div class="inv-user-row ${selectedUser?.uid === u.uid ? 'selected' : ''}" data-pick-uid="${esc(u.uid)}"><div class="av-wrap" style="width:40px;height:40px"><div class="av" style="width:40px;height:40px;font-size:13px">${avatarInner(u.username, u.photoURL)}</div><span class="online-dot ${u.isOnline ? 'on' : ''}"></span></div><div class="inv-user-info"><div class="inv-user-name">${esc(u.username)}</div><div class="inv-user-sub">${esc(subText)}</div></div>${badgeHtml}</div>`;
+      }).join('') : `<div class="inv-empty">No person found matching "<b>${esc(raw.trim())}</b>". No invitation will be sent.</div>`;
       resultsBox.querySelectorAll('[data-pick-uid]').forEach(row => {
-        row.onclick = () => { selectedUser = matches.find(x => x.uid === row.dataset.pickUid); if (!selectedUser) return; nameInput.value = selectedUser.username; renderSel(); renderMat(selectedUser.username); updateBtn(); };
+        row.onclick = () => { selectedUser = matches.find(x => x.uid === row.dataset.pickUid); if (!selectedUser) return; nameInput.value = selectedUser.username; if (errBox) errBox.textContent = ''; renderSel(); renderMat(selectedUser.username); updateBtn(); };
       });
     };
     nameInput.oninput = () => {
       if (selectedUser && normName(nameInput.value) !== normName(selectedUser.username)) { selectedUser = null; renderSel(); }
+      if (errBox) errBox.textContent = '';
       renderMat(nameInput.value); updateBtn();
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(async () => { if (nameInput.value.trim() && window.shotenSearchUsers && navigator.onLine) { await window.shotenSearchUsers(nameInput.value.trim()); renderMat(nameInput.value); } }, 180);
+      searchTimer = setTimeout(async () => { if (nameInput.value.trim() && window.shotenSearchUsers && navigator.onLine) { await window.shotenSearchUsers(nameInput.value.trim()); if (document.body.contains(nameInput)) renderMat(nameInput.value); } }, 180);
     };
     $('#modeIndivBtn').onclick = () => { mode = 'individual'; $('#modeIndivBtn').classList.add('on'); $('#modeOthersBtn').classList.remove('on'); $('#invIndivPane').style.display = 'block'; $('#invOthersPane').style.display = 'none'; updateBtn(); };
     $('#modeOthersBtn').onclick = () => { mode = 'others'; $('#modeOthersBtn').classList.add('on'); $('#modeIndivBtn').classList.remove('on'); $('#invIndivPane').style.display = 'none'; $('#invOthersPane').style.display = 'block'; updateBtn(); };
+    $('#copyInviteBtn')?.addEventListener('click', async () => { try { await navigator.clipboard?.writeText(shareText); toast('Group invite copied! Paste it into any chat.'); } catch (_) { toast('Select and copy the invite message above'); } });
     updateBtn();
   },
   deleteAllGroupInvites(d) {
     const grp = allGroups().find(g => g.id === (d?.id || openGroupId)); if (!grp) return;
     if (!isGroupAdminOrCo(grp, getDisplayName())) return toast('Only the group Admin can delete all invitations');
     const count = (grp.invites || []).length; if (!count) return toast('No invitations to delete');
-    modal('Delete all invitations', `<p>Delete all <b>${count}</b> invitation(s) in <b>${esc(grp.name)}</b>?</p>`, 'Delete all invitations', async () => {
-      grp.invites = []; grp.adminLogs = [...(grp.adminLogs || []), { id: uid(), text: 'All invitations deleted by Admin', t: Date.now() }];
+    modal('Delete all invitations', `<p>This will permanently <b>delete all ${count} invitation(s)</b> in <b>${esc(grp.name)}</b>. Only the Admin can perform this action.</p>`, 'Delete all invitations', async () => {
+      grp.invites = []; grp.adminLogs = [...(grp.adminLogs || []), { id: uid(), text: 'All invitations deleted by Admin ' + getDisplayName(), t: Date.now() }];
       syncGroupEverywhere(grp); if (window.shotenUpdateSharedGroup) await window.shotenUpdateSharedGroup(grp).catch(() => {});
       toast('All invitations deleted');
     }, { okCls: 'red' });
@@ -1384,6 +1398,9 @@ Object.assign(act, {
     const target = d.name; if (isGroupMainAdmin(grp, target)) return toast('Cannot remove the main Admin');
     grp.memberNames = grp.memberNames.filter(m => normName(m) !== normName(target));
     grp.coAdmins = (grp.coAdmins || []).filter(m => normName(m) !== normName(target));
+    const matchedUser = (RT.users || []).find(u => normName(u.username) === normName(target));
+    if (matchedUser && Array.isArray(grp.memberUids)) grp.memberUids = grp.memberUids.filter(id => id !== matchedUser.uid);
+    grp.adminLogs = [...(grp.adminLogs || []), { id: uid(), text: target + ' was removed from the group', t: Date.now() }];
     syncGroupEverywhere(grp); if (window.shotenUpdateSharedGroup) await window.shotenUpdateSharedGroup(grp).catch(() => {});
     save(); render(); toast(target + ' removed from group');
   },
@@ -1395,8 +1412,8 @@ Object.assign(act, {
   },
   ctxTempBanPrompt(d) {
     closeCtxMenu(); const grp = allGroups().find(g => g.id === openGroupId); if (!grp) return;
-    modal('Temp ban · ' + d.name, fld('tb_dur', 'Ban duration', 'number', '24', 'min=1 step=1') + sel('tb_unit', 'Unit', [['hours', 'Hours'], ['days', 'Days'], ['minutes', 'Minutes']], 'hours'), 'Apply Ban', () => {
-      const dur = num(v('tb_dur')); if (!(dur > 0)) return 'Enter a valid duration.';
+    modal('Temp ban · ' + d.name, fld('tb_dur', 'Ban duration', 'number', '24', 'min=1 step=1 inputmode=numeric') + sel('tb_unit', 'Unit', [['hours', 'Hours'], ['days', 'Days'], ['minutes', 'Minutes']], 'hours'), 'Apply Ban', () => {
+      const dur = num(v('tb_dur')); if (!(dur > 0)) return 'Enter a valid duration above zero.';
       const mult = v('tb_unit') === 'days' ? 864e5 : v('tb_unit') === 'hours' ? 36e5 : 6e4;
       const key = normName(d.name); grp.tempBanUntil[key] = Date.now() + dur * mult; grp.banCount[key] = (+grp.banCount[key] || 0) + 1;
       syncGroupEverywhere(grp); if (window.shotenUpdateSharedGroup) window.shotenUpdateSharedGroup(grp).catch(() => {});
@@ -1416,8 +1433,8 @@ Object.assign(act, {
     const key = normName(target); grp.reports[key] = (+grp.reports[key] || 0) + 1;
     if (grp.reports[key] >= 3) {
       grp.reports[key] = 0;
-      if ((+grp.banCount[key] || 0) >= 1) { grp.permBanned.push(target); delete grp.tempBanUntil[key]; toast(target + ' permanently banned'); }
-      else { grp.tempBanUntil[key] = Date.now() + 864e5; grp.banCount[key] = 1; toast(target + ' suspended 24h'); }
+      if ((+grp.banCount[key] || 0) >= 1) { grp.permBanned.push(target); delete grp.tempBanUntil[key]; toast(target + ' has been permanently banned'); }
+      else { grp.tempBanUntil[key] = Date.now() + 864e5; grp.banCount[key] = 1; toast(target + ' has been suspended for 24 hours'); }
     } else toast('Report submitted');
     syncGroupEverywhere(grp); if (window.shotenUpdateSharedGroup) window.shotenUpdateSharedGroup(grp).catch(() => {});
     save(); render();
@@ -1425,7 +1442,7 @@ Object.assign(act, {
   async sendGroupMsg() {
     const grp = allGroups().find(g => g.id === openGroupId); if (!grp) return;
     const myShop = getDisplayName(), ban = getMemberBanStatus(grp, myShop);
-    if (ban.banned) return toast(ban.permanent ? 'Permanently banned from this group.' : 'Suspended (' + fmtBanRemaining(ban.until) + ')');
+    if (ban.banned) return toast(ban.permanent ? 'You are permanently banned from this group until an Admin unblocks you.' : 'You are suspended from this group (' + fmtBanRemaining(ban.until) + ')');
     const inp = $('#grpMsgInput'), text = (inp?.value || '').trim(); if (!text) return toast('Write a message first');
     if (window.shotenSendSharedGroupMessage && navigator.onLine) {
       try { await window.shotenSendSharedGroupMessage(grp.id, text); if (inp) inp.value = ''; } catch (e) { console.error(e); toast('Could not send group message'); }
@@ -1468,9 +1485,9 @@ Object.assign(act, {
     } finally { setTimeout(() => { busy = false; }, 400); }
   },
   theme() { S.theme = isDark() ? 'light' : 'dark'; save({ syncName: false }); render(); },
-  delAllStock() { if (!S.products.length) return toast('No stock items to delete'); modal('Delete all stock', '<p>Permanently delete <b>all ' + S.products.length + '</b> stock item(s)?</p>', 'Delete all stock', () => { S.products = []; cart = []; toast('All stock deleted'); }); },
+  delAllStock() { if (!S.products.length) return toast('No stock items to delete'); modal('Delete all stock', '<p>This will permanently delete <b>all ' + S.products.length + '</b> stock item(s) from your inventory. This cannot be undone.</p>', 'Delete all stock', () => { S.products = []; cart = []; toast('All stock deleted'); }); },
   resetAll() {
-    modal('Delete all data', '<p>Permanently <b>delete all data</b> on this device and in the cloud?</p>', 'Delete all data', () => {
+    modal('Delete all data', '<p>This will permanently <b>delete all data</b>—cash/bank opening balances, customers, suppliers, stock, parchi records, community chats/groups, and transactions on this device and in the cloud.</p>', 'Delete all data', () => {
       const keep = { name: S.shop.name || 'My Shop', phone: S.shop.phone || '', theme: S.theme || 'auto', lang: getCurrentLang() };
       S = seed(); Object.assign(S.shop, { name: keep.name, phone: keep.phone }); S.theme = keep.theme; S.language = keep.lang;
       cart = []; openIds = {}; ask = []; chatWith = null; openGroupId = null; removeMemberMode = false; commTab = 'chats';
@@ -1489,7 +1506,9 @@ Object.assign(act, {
     });
   },
   export() {
-    const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
+    const json = JSON.stringify(S, null, 1);
+    if (json.length > 900000) toast('Large backup (includes parchi photos) — downloading');
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = 'shoten-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
@@ -1508,7 +1527,7 @@ Object.assign(act, {
       owes: o.length ? o[0][0].name + ' owes you the most: ' + inr(o[0][1]) + '.' : 'No customer owes you anything.',
       top: T.top.length ? T.top[0][0] + ' sold the most today (' + T.top[0][1] + ' units).' : 'No sales yet today.',
       sup: 'You owe suppliers ' + inr(L.payable()) + '.',
-      sum: 'Today: sales ' + inr(T.sales) + ', purchases ' + inr(T.pur) + ', expenses ' + inr(T.exp) + ', estimated profit ' + inr(T.net) + '.'
+      sum: 'Today: sales ' + inr(T.sales) + ', purchases ' + inr(T.pur) + ', expenses ' + inr(T.exp) + ', estimated profit ' + inr(T.net) + '. Customers owe you ' + inr(o.reduce((a, x) => a + x[1], 0)) + '.'
     };
     ask.push([d.q, A[d.k]]); render();
   }
@@ -1555,12 +1574,13 @@ function home() {
     <div class="grid">${card('Estimated profit', inr(T.net), T.net < 0 ? 'r' : 'g')}${card('Inventory value', inr(L.invVal()))}${card('Supplier payable', inr(L.payable()), 'r')}${card('Saved parchis', String((S.parchiRecords || []).length))}</div>
     <h3 style="margin:18px 0 8px">Quick actions</h3>
     <div class="qa"><button type="button" data-a="tab" data-t="bill"><b>＋</b>New sale</button><button type="button" data-a="f" data-n="product"><b>＋</b>Add product</button><button type="button" data-a="f" data-n="customer"><b>＋</b>Add customer</button><button type="button" data-a="f" data-n="expense"><b>＋</b>Add expense</button><button type="button" data-a="tab" data-t="stock"><b>▦</b>Inventory</button><button type="button" data-a="openCommTool"><b>◎</b>Community</button><button type="button" data-a="tab" data-t="more"><b>•••</b>More tools</button></div>
-    <h3 style="margin:18px 0 8px">Needs attention</h3><div class="card">${al.length ? al.map(a => `<div class="row">${esc(a[0])}${bg(a[1] === 'b' ? 'Out' : 'Check', a[1])}</div>`).join('') : '<div class="empty">Everything looks good right now.</div>'}</div>
-    <h3 style="margin:18px 0 8px">Last 7 days</h3><div class="card"><div class="bars">${days.map(x => `<div><i style="height:${Math.max(3, x[1] / mx * 70)}px"></i>${fmtD(x[0])}</div>`).join('')}</div></div>`;
+    <div class="home-bottom"><section class="home-panel"><h3 style="margin:18px 0 8px">Needs attention</h3><div class="card">${al.length ? al.map(a => `<div class="row">${esc(a[0])}${bg(a[1] === 'b' ? 'Out' : 'Check', a[1])}</div>`).join('') : '<div class="empty">Everything looks good right now.</div>'}</div></section>
+    <section class="home-panel"><h3 style="margin:18px 0 8px">Last 7 days</h3><div class="card"><div class="bars">${days.map(x => `<div><i style="height:${Math.max(3, x[1] / mx * 70)}px"></i>${fmtD(x[0])}</div>`).join('')}</div></div></section></div>`;
 }
 
 function commV() {
   const comm = S.community || (S.community = normalizeCommunity(S.community)), grps = allGroups(), myShop = getDisplayName(), rk = rankInfo();
+  const totalGroupMembers = grps.reduce((a, g) => a + (g.memberNames || []).length, 0);
   const pills = [['chats', 'Chats'], ['groups', 'Groups'], ['lists', 'My Lists'], ['rank', 'Live Rank']];
   let content = '';
   if (commTab === 'chats') {
@@ -1576,18 +1596,26 @@ function commV() {
       const isMainAdmin = isGroupMainAdmin(grp, myShop), isCoAdmin = isGroupCoAdmin(grp, myShop), isAdmin = isMainAdmin || isCoAdmin, myBan = getMemberBanStatus(grp, myShop);
       const grpInvites = Array.isArray(grp.invites) ? grp.invites : [], adminLogs = isMainAdmin ? activeAdminLogs(grp) : [];
       content = `<button type="button" class="btn sec sm" data-a="closeGroup" style="margin-bottom:10px">‹ Back to Groups</button><div class="card"><div class="row" style="padding-top:0"><div class="chat-item"><div class="av">${esc(initials(grp.name))}</div><div><h3 style="margin:0">${esc(grp.name)}</h3><div class="lbl">Admin: ${esc(grp.adminShop)} · ${grp.memberNames.length} member(s)</div></div></div><div style="display:flex;align-items:center;gap:6px"><button type="button" class="btn sm" data-a="openInviteModal" data-id="${grp.id}">Invite</button>${isMainAdmin ? bg('Admin') : isCoAdmin ? bg('Co-Admin', 'w') : bg('Member')}</div></div>`
-        + (isMainAdmin && adminLogs.length ? `<div class="split-box" style="border:1px solid var(--or)"><b style="color:var(--or)">Admin Activity Log</b>${adminLogs.slice().reverse().map(lg => `<div class="admin-log-item"><span>${esc(lg.text)}</span><span>${Math.max(1, Math.ceil((ADMIN_LOG_TTL_MS - (Date.now() - lg.t)) / 60000))}m left</span></div>`).join('')}</div>` : '')
-        + `<div class="split-box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px"><b>Group Members (${grp.memberNames.length})</b>${isAdmin ? `<button type="button" class="btn sm ${removeMemberMode ? 'red' : 'sec'}" data-a="toggleRemoveMember">${removeMemberMode ? 'Done' : 'Remove Member'}</button>` : ''}</div>${grp.memberNames.map(m => { const ban = getMemberBanStatus(grp, m), mMain = isGroupMainAdmin(grp, m), mSelf = normName(m) === normName(myShop); return `<div class="row member-row" data-member="${esc(m)}"><div style="display:flex;align-items:center;gap:8px"><span>${esc(m)}</span>${ban.banned ? bg(ban.permanent ? 'Banned' : fmtBanRemaining(ban.until), 'b') : ''}</div><div style="display:flex;align-items:center;gap:6px">${removeMemberMode && isAdmin && !mMain && !mSelf ? `<button type="button" class="btn red sm" data-a="ctxRemoveMember" data-name="${esc(m)}">Remove</button>` : (!mSelf ? `<button type="button" class="btn sec sm" data-a="ctxReportMember" data-name="${esc(m)}">Report</button>` : '')}${mMain ? bg('Admin') : isGroupCoAdmin(grp, m) ? bg('Co-Admin', 'w') : bg('Member')}</div></div>`; }).join('')}</div>`
-        + `<div class="split-box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap"><b>Group Invitations (${grpInvites.length})</b><div style="display:flex;gap:6px"><button type="button" class="btn sec sm" data-a="openInviteModal" data-id="${grp.id}">+ Invite</button>${isAdmin ? `<button type="button" class="btn red sm" data-a="deleteAllGroupInvites" data-id="${grp.id}">Delete all invitations</button>` : ''}</div></div>${grpInvites.length ? grpInvites.map(inv => `<div class="row"><div><b>${esc(inv.toShop)}</b><div class="lbl">${inv.status === 'accepted' ? 'Joined group' : 'Invite pending'}</div></div>${inv.status === 'accepted' ? bg('Joined') : `<div class="inv-pending">Invite Sent</div>`}</div>`).join('') : '<div class="empty" style="padding:12px 0">No invitations.</div>'}</div>`
+        + (isMainAdmin && adminLogs.length ? `<div class="split-box" style="border:1px solid var(--or)"><b style="color:var(--or)">Admin Activity Log (Auto-clears in 45 min)</b>${adminLogs.slice().reverse().map(lg => `<div class="admin-log-item"><span>${esc(lg.text)}</span><span style="opacity:.7">${Math.max(1, Math.ceil((ADMIN_LOG_TTL_MS - (Date.now() - lg.t)) / 60000))}m left</span></div>`).join('')}</div>` : '')
+        + `<div class="split-box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px"><b>Group Members (${grp.memberNames.length})</b>${isAdmin ? `<button type="button" class="btn sm ${removeMemberMode ? 'red' : 'sec'}" data-a="toggleRemoveMember">${removeMemberMode ? 'Done' : 'Remove Member'}</button>` : ''}</div>${grp.memberNames.length ? grp.memberNames.map(m => { const ban = getMemberBanStatus(grp, m), mMain = isGroupMainAdmin(grp, m), mSelf = normName(m) === normName(myShop); return `<div class="row member-row" data-member="${esc(m)}"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>${esc(m)}</span>${ban.banned ? bg(ban.permanent ? 'Banned' : fmtBanRemaining(ban.until), ban.permanent ? 'b' : 'w') : ''}</div><div style="display:flex;align-items:center;gap:6px">${removeMemberMode && isAdmin && !mMain && !mSelf ? `<button type="button" class="btn red sm" data-a="ctxRemoveMember" data-name="${esc(m)}">Remove</button>` : (ban.banned && isAdmin && !mMain ? `<button type="button" class="btn sec sm" data-a="ctxUnblockMember" data-name="${esc(m)}">Unblock</button>` : (!mSelf ? `<button type="button" class="btn sec sm" data-a="ctxReportMember" data-name="${esc(m)}">Report</button>` : ''))}${mMain ? bg('Admin') : isGroupCoAdmin(grp, m) ? bg('Co-Admin', 'w') : bg('Member')}</div></div>`; }).join('') : '<div class="empty">No members yet.</div>'}</div>`
+        + `<div class="split-box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap"><b>Group Invitations (${grpInvites.length})</b><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sec sm" data-a="openInviteModal" data-id="${grp.id}">+ Invite</button>${isAdmin ? `<button type="button" class="btn red sm" data-a="deleteAllGroupInvites" data-id="${grp.id}">Delete all invitations</button>` : ''}</div></div><div class="lbl">Tap Invite to send to an individual or copy for other people in chats.${isAdmin ? ' Only Admin can delete all invitations.' : ''}</div>${grpInvites.length ? `<div style="margin-top:8px">${grpInvites.map(inv => `<div class="row"><div><b>${esc(inv.toShop)}</b><div class="lbl">${inv.invitedBy ? 'Invited by ' + esc(inv.invitedBy) + ' · ' : ''}${inv.status === 'accepted' ? 'Joined group' : 'Invite pending'}</div></div>${inv.status === 'accepted' ? bg('Joined') : `<div class="inv-pending">Invite Sent<br><span style="font-weight:400;opacity:.8">(Pending acceptance)</span></div>`}</div>`).join('')}</div>` : '<div class="empty" style="padding:12px 0">No invitations in this group.</div>'}</div>`
         + `<div id="grpChatCanvas" class="chat-canvas"></div>`
-        + (myBan.banned ? `<div class="ban-notice">You are restricted from sending messages in this group.</div>` : `<div class="compose-bar"><input id="grpMsgInput" placeholder="Message ${esc(grp.name)}..." autocomplete="off"><button type="button" class="btn sm" data-a="sendGroupMsg">Send</button></div>`) + `</div>`;
+        + (myBan.banned ? `<div class="ban-notice">${myBan.permanent ? 'You are permanently banned from sending messages in this group until an Admin unblocks you.' : 'You are temporarily banned from this group (' + fmtBanRemaining(myBan.until) + ').'}</div>` : `<div class="compose-bar"><input id="grpMsgInput" placeholder="Message ${esc(grp.name)}..." autocomplete="off"><button type="button" class="btn sm" data-a="sendGroupMsg">Send</button></div>`) + `</div>`;
     } else {
-      content = `<button type="button" class="btn full" data-a="f" data-n="createGroup" style="margin-bottom:12px">+ Create group (become Admin)</button><div class="card"><h3>Your groups (${grps.length})</h3>${grps.length ? grps.map(g => `<div class="row" data-a="openGroup" data-id="${g.id}" style="cursor:pointer"><div class="chat-item"><div class="av">${esc(initials(g.name))}</div><div class="chat-meta"><div class="chat-top"><b>${esc(g.name)}</b><span class="lbl">${(g.memberNames || []).length} members</span></div><div class="chat-sub">Admin: ${esc(g.adminShop)}</div></div></div></div>`).join('') : '<div class="empty">Create a group or accept an invite.</div>'}</div>`;
+      content = `<button type="button" class="btn full" data-a="f" data-n="createGroup" style="margin-bottom:12px">+ Create group (become Admin)</button><div class="card"><h3>Your groups (${grps.length})</h3>${grps.length ? grps.map(g => { const last = g.messages && g.messages[g.messages.length - 1]; return `<div class="row" data-a="openGroup" data-id="${g.id}" style="cursor:pointer"><div class="chat-item"><div class="av">${esc(initials(g.name))}</div><div class="chat-meta"><div class="chat-top"><b>${esc(g.name)}</b><span class="lbl">${(g.memberNames || []).length} members</span></div><div class="chat-sub">${last ? esc((last.senderName || last.shopName) + ': ' + last.text) : 'Admin: ' + esc(g.adminShop)}</div></div></div></div>`; }).join('') : '<div class="empty">Create a group or accept an invite from the top-bar icon to see groups here.</div>'}</div>`;
     }
   } else if (commTab === 'lists') {
-    content = `<button type="button" class="btn full" data-a="f" data-n="assignCategory" style="margin-bottom:12px">+ Put person in Groups / Suppliers / Friends</button>` + ['groups', 'suppliers', 'friends'].map(key => `<div class="card"><h3>${key[0].toUpperCase() + key.slice(1)} (${(comm.categories[key] || []).length})</h3>${(comm.categories[key] || []).length ? comm.categories[key].map(item => `<div class="row"><b>${esc(item.name)}</b><button type="button" class="btn sec sm" data-a="removeFromCat" data-cat="${key}" data-name="${esc(item.name)}">Remove</button></div>`).join('') : '<div class="empty">Empty list.</div>'}</div>`).join('');
+    const renderListCard = (key, title) => {
+      const items = comm.categories[key] || [];
+      return `<div class="card"><h3>${title} (${items.length})</h3>${items.length ? items.map(item => {
+        const matchedUser = (RT.users || []).find(u => normName(u.username) === normName(item.name));
+        const online = !!(matchedUser && matchedUser.isOnline);
+        return `<div class="row"><div class="chat-item"><div class="av-wrap"><div class="av">${avatarInner(item.name, matchedUser && matchedUser.photoURL)}</div><span class="online-dot ${online ? 'on' : ''}"></span></div><b>${esc(item.name)}</b></div><div style="display:flex;gap:6px">${matchedUser ? `<button type="button" class="btn sm" data-a="openRtChat" data-uid="${esc(matchedUser.uid)}" data-name="${esc(matchedUser.username)}">Chat</button>` : ''}<button type="button" class="btn sec sm" data-a="removeFromCat" data-cat="${key}" data-name="${esc(item.name)}">Remove</button></div></div>`;
+      }).join('') : '<div class="empty">No one placed in ' + title + ' yet.</div>'}</div>`;
+    };
+    content = `<button type="button" class="btn full" data-a="f" data-n="assignCategory" style="margin-bottom:8px">+ Put person in Groups / Suppliers / Friends</button><p class="lbl" style="margin-bottom:12px">Private to you: only you can see the people you place in these lists.</p>` + renderListCard('groups', 'Groups') + renderListCard('suppliers', 'Suppliers') + renderListCard('friends', 'Friends');
   } else {
-    content = `<div class="card hero"><div class="lbl">Your Real-Time Community Rank</div><div class="big">${esc(rk.lv)}</div><div>${rk.p} points</div></div>`;
+    content = `<div class="card hero"><div class="lbl">Your Real-Time Community Rank</div><div class="big">${esc(rk.lv)}</div><div>${rk.p} points · ${rk.nx ? (rk.nx - rk.p) + ' points to next level' : 'Top level reached'}</div></div><div class="card"><h3>How your points are calculated</h3>${rk.nx ? `<div class="bar" style="margin:8px 0"><i style="width:${Math.min(100, rk.p / rk.nx * 100)}%"></i></div>` : ''}<div class="row"><span>Sales recorded × 10</span><b>${S.sales.length * 10}</b></div><div class="row"><span>Products in stock × 3</span><b>${S.products.filter(x => x.stock > 0).length * 3}</b></div><div class="row"><span>Customers × 2</span><b>${S.customers.length * 2}</b></div><div class="row"><span>Suppliers × 2</span><b>${S.suppliers.length * 2}</b></div><div class="row"><span>Group members × 5</span><b>${totalGroupMembers * 5}</b></div><div class="row"><span>Groups created × 8</span><b>${grps.length * 8}</b></div></div>`;
   }
   return `<div class="pills">${pills.map(([k, lbl]) => `<button type="button" class="${commTab === k ? 'on' : ''}" data-a="commSwitch" data-ct="${k}">${lbl}</button>`).join('')}</div>${content}`;
 }
@@ -1595,9 +1623,9 @@ function commV() {
 function bill() {
   const pmb = ['Cash', 'UPI', 'Card', 'Bank', 'Split'], tot = cartTotal(), sum = splitSum(), diff = Math.round((tot - sum) * 100) / 100;
   return `<div class="card"><label for="srch" style="margin-top:0">Find product</label><input id="srch" placeholder="Search products or SKU" autocomplete="off"><div id="res"></div></div>
-    <div class="card"><h3>New bill</h3>${cart.length ? cart.map((i, idx) => `<div class="row"><div style="flex:1"><b>${esc(i.name)}</b><div id="cartUnit_${idx}" class="lbl">${inr(i.price)} each</div><input type="number" min="0" step="any" value="${i.price}" data-c="price" data-i="${idx}" style="margin-top:6px"></div><div style="text-align:center"><button type="button" class="btn sec sm" data-a="qty" data-i="${idx}" data-d="-1">−</button><b style="padding:0 8px">${i.qty}</b><button type="button" class="btn sec sm" data-a="qty" data-i="${idx}" data-d="1">+</button></div><b id="cartLine_${idx}">${inr(i.qty * i.price)}</b></div>`).join('') : '<div class="empty">Your bill is empty.</div>'}
+    <div class="card"><h3>New bill</h3>${cart.length ? cart.map((i, idx) => `<div class="row"><div style="flex:1"><b>${esc(i.name)}</b><div id="cartUnit_${idx}" class="lbl">${inr(i.price)} each</div><input type="number" min="0" step="any" value="${i.price}" data-c="price" data-i="${idx}" aria-label="Selling price" style="margin-top:6px"></div><div style="text-align:center"><button type="button" class="btn sec sm" data-a="qty" data-i="${idx}" data-d="-1">−</button><b style="padding:0 8px">${i.qty}</b><button type="button" class="btn sec sm" data-a="qty" data-i="${idx}" data-d="1">+</button></div><b id="cartLine_${idx}">${inr(i.qty * i.price)}</b></div>`).join('') : '<div class="empty">Your bill is empty. Search and add products.</div>'}
     <div class="row"><b>Total</b><span id="billTotal" class="big">${inr(tot)}</span></div>${fld('cn', 'Customer name (optional)', 'text', '', 'autocomplete="off"')}<label>Payment method</label><div class="pills">${pmb.map(m => `<button class="${pm === m ? 'on' : ''}" data-a="pm" data-m="${m}" type="button">${m}</button>`).join('')}</div>`
-    + (pm === 'Split' ? `<div class="split-box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>Split payment amounts</b><span id="sp_sum" class="lbl ${Math.abs(diff) < 1e-9 ? 'g' : diff < 0 ? 'r' : 'o'}">Allocated: ${inr(sum)} / ${inr(tot)}</span></div><div class="split-grid">${[['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['bank', 'Bank']].map(([k, lbl]) => `<div><label for="sp_${k}">${lbl} (₹)</label><input id="sp_${k}" data-split="${k}" type="number" min="0" step="any" inputmode="decimal" value="${+splitVal[k] || 0}"><button class="btn sec sm" type="button" data-a="fillRem" data-k="${k}" style="margin-top:4px;width:100%">Fill remaining</button></div>`).join('')}</div><div style="margin-top:8px;text-align:right"><button class="btn sec sm" type="button" data-a="clearSplit">Clear split</button></div></div>` : '')
+    + (pm === 'Split' ? `<div class="split-box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>Split payment amounts</b><span id="sp_sum" class="lbl ${Math.abs(diff) < 1e-9 ? 'g' : diff < 0 ? 'r' : 'o'}">Allocated: ${inr(sum)} / ${inr(tot)}${diff > 0 ? ' (' + inr(diff) + ' left)' : diff < 0 ? ' (' + inr(Math.abs(diff)) + ' over)' : ' (Matched)'}</span></div><div class="split-grid">${[['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['bank', 'Bank']].map(([k, lbl]) => `<div><label for="sp_${k}">${lbl} (₹)</label><input id="sp_${k}" data-split="${k}" type="number" min="0" step="any" inputmode="decimal" value="${+splitVal[k] || 0}"><button class="btn sec sm" type="button" data-a="fillRem" data-k="${k}" style="margin-top:4px;width:100%">Fill remaining</button></div>`).join('')}</div><div style="margin-top:8px;text-align:right"><button class="btn sec sm" type="button" data-a="clearSplit">Clear split</button></div></div>` : '')
     + `<button class="btn full" data-a="done" type="button">Complete sale</button></div>`;
 }
 
@@ -1610,7 +1638,11 @@ function stock() {
 }
 
 function khata() {
-  return `<div class="grid" style="margin-bottom:12px"><button type="button" class="btn" data-a="f" data-n="customer">Add customer</button>${card('Customers', String(S.customers.length))}</div><div class="card">${S.customers.length ? S.customers.map(c => { const b = L.custBal(c), op = openIds[c.id]; return `<div class="row" style="flex-wrap:wrap"><div data-a="toggle" data-id="${c.id}" style="cursor:pointer;flex:1"><b>${esc(c.name)}</b><div class="lbl">${esc(c.phone || 'No phone')} · ${op ? 'Hide' : 'Show'} ledger</div></div><div style="text-align:right"><b class="${b > 0 ? 'r' : 'g'}">${inr(b)}</b><br>${b > 0 ? `<button type="button" class="btn sm" data-a="f" data-n="collect" data-id="${c.id}">Collect</button>` : bg('Settled')}</div></div>`; }).join('') : '<div class="empty">No customers yet.</div>'}</div>`;
+  return `<div class="grid" style="margin-bottom:12px"><button type="button" class="btn" data-a="f" data-n="customer">Add customer</button>${card('Customers', String(S.customers.length))}</div><div class="card">${S.customers.length ? S.customers.map(c => {
+    const b = L.custBal(c), op = openIds[c.id];
+    const led = [...S.sales.filter(s => s.cid === c.id && saleUdhaarAmt(s) > 0).map(s => [s.t, s.splits ? 'Sale (' + s.method + ')' : 'Sale', saleUdhaarAmt(s)]), ...S.cpay.filter(p => p.cid === c.id).map(p => [p.t, 'Paid via ' + p.method, -p.amt])].sort((a, b) => b[0] - a[0]);
+    return `<div class="row" style="flex-wrap:wrap"><div data-a="toggle" data-id="${c.id}" style="cursor:pointer;flex:1"><b>${esc(c.name)}</b><div class="lbl">${esc(c.phone || 'No phone')} · ${op ? 'Hide' : 'Show'} ledger</div></div><div style="text-align:right"><b class="${b > 0 ? 'r' : 'g'}">${inr(b)}</b><br>${b > 0 ? `<button type="button" class="btn sm" data-a="f" data-n="collect" data-id="${c.id}">Collect</button>` : bg('Settled')}</div>${op ? `<div style="width:100%;font-size:13px">${c.open ? `<div class="row"><span>Opening balance</span><span>${inr(c.open)}</span></div>` : ''}${led.map(l => `<div class="row"><span>${fmtD(l[0])} · ${esc(l[1])}</span><span class="${l[2] < 0 ? 'g' : 'r'}">${l[2] < 0 ? '−' : '+'}${inr(Math.abs(l[2]))}</span></div>`).join('') || (c.open ? '' : '<div class="empty">No activity yet.</div>')}</div>` : ''}</div>`;
+  }).join('') : '<div class="empty">No customers yet.</div>'}</div>`;
 }
 
 function parchisV() {
@@ -1628,12 +1660,31 @@ function money() {
   const b = L.bal(), T = L.today();
   const inn = S.sales.filter(s => isT(s.t)).reduce((a, s) => a + salePaidAmt(s), 0) + S.cpay.filter(p => isT(p.t)).reduce((a, p) => a + (+p.amt || 0), 0);
   const out = S.expenses.filter(e => isT(e.t)).reduce((a, e) => a + (+e.amt || 0), 0) + S.purchases.filter(p => p.paid && isT(p.t)).reduce((a, p) => a + (+p.paid || 0), 0) + S.spay.filter(p => isT(p.t)).reduce((a, p) => a + (+p.amt || 0), 0);
-  return `<div class="grid">${card('Money in today', inr(inn), 'g')}${card('Money out today', inr(out), 'r')}${card('Cash', inr(b.cash))}${card('UPI', inr(b.upi))}${card('Bank', inr(b.bank))}${card('Closing total', inr(b.cash + b.upi + b.bank))}</div><button type="button" class="btn full" data-a="f" data-n="expense" style="margin-top:12px">Add expense</button><div class="card" style="margin-top:12px"><h3>Expenses</h3>${S.expenses.length ? [...S.expenses].sort((a, b) => b.t - a.t).map(e => `<div class="row"><div><b>${esc(e.cat)}</b><div class="lbl">${fmtD(e.t)} · ${esc(e.method)}</div></div><b>${inr(e.amt)}</b></div>`).join('') : '<div class="empty">No expenses recorded.</div>'}</div>`;
+  return `<div class="grid">${card('Money in today', inr(inn), 'g')}${card('Money out today', inr(out), 'r')}${card('Cash', inr(b.cash))}${card('UPI', inr(b.upi))}${card('Bank', inr(b.bank))}${card('Closing total', inr(b.cash + b.upi + b.bank))}</div>
+    <div class="card" style="margin-top:12px"><h3>Profit & loss today (estimate)</h3><div class="row"><span>Revenue</span><b>${inr(T.sales)}</b></div><div class="row"><span>Cost of goods sold</span><b>${inr(T.cogs)}</b></div><div class="row"><span>Expenses</span><b>${inr(T.exp)}</b></div><div class="row"><b>Estimated net profit</b><b class="${T.net < 0 ? 'r' : 'g'}">${inr(T.net)}</b></div></div>
+    <button type="button" class="btn full" data-a="f" data-n="expense">Add expense</button><div class="card" style="margin-top:12px"><h3>Expenses</h3>${S.expenses.length ? [...S.expenses].sort((a, b) => b.t - a.t).map(e => `<div class="row"><div><b>${esc(e.cat)}</b><div class="lbl">${fmtD(e.t)} · ${esc(e.method)}</div></div><b>${inr(e.amt)}</b></div>`).join('') : '<div class="empty">No expenses recorded.</div>'}</div>`;
 }
-function sup() { return `<div class="grid" style="margin-bottom:12px"><button type="button" class="btn" data-a="f" data-n="purchase">Record purchase</button><button type="button" class="btn sec" data-a="f" data-n="supplier">Add supplier</button></div><div class="card">${S.suppliers.length ? S.suppliers.map(s => { const b = L.supBal(s); return `<div class="row"><div><b>${esc(s.name)}</b></div><div style="text-align:right"><b class="${b > 0 ? 'r' : 'g'}">${inr(b)}</b><br>${b > 0 ? `<button type="button" class="btn sm" data-a="f" data-n="paySup" data-id="${s.id}">Pay</button>` : bg('Settled')}</div></div>`; }).join('') : '<div class="empty">No suppliers yet.</div>'}</div>`; }
-function reports() { const T = L.today(); return `<div class="grid">${card('Sales today', inr(T.sales))}${card('Transactions', T.sl.length)}${card('Inventory value', inr(L.invVal()))}${card('Parchi records', String((S.parchiRecords || []).length))}</div>`; }
-function askV() { const Q = [['sold', 'How much did I sell today?'], ['restock', 'What should I restock?'], ['owes', 'Who owes me the most?'], ['top', 'Which product sold the most today?'], ['sup', 'How much do I owe suppliers?'], ['sum', 'Give me a summary of today']]; return `<div class="card">${ask.map(a => `<div class="bub q">${esc(a[0])}</div><div class="bub a">${esc(a[1])}</div>`).join('') || '<div class="empty">Tap a question.</div>'}</div><div class="pills">${Q.map(q => `<button type="button" data-a="ask" data-k="${q[0]}" data-q="${esc(q[1])}">${q[1]}</button>`).join('')}</div>`; }
-function rank() { const rk = rankInfo(); return `<div class="card hero"><div class="lbl">Real-time rank</div><div class="big">${rk.lv}</div><div>${rk.p} points</div></div>`; }
+
+function sup() {
+  return `<div class="grid" style="margin-bottom:12px"><button type="button" class="btn" data-a="f" data-n="purchase">Record purchase</button><button type="button" class="btn sec" data-a="f" data-n="supplier">Add supplier</button></div><div class="card">${S.suppliers.length ? S.suppliers.map(s => {
+    const b = L.supBal(s), op = openIds[s.id];
+    const h = [...S.purchases.filter(p => p.sid === s.id).map(p => [p.t, 'Bought ' + p.qty + ' × ' + (S.products.find(x => x.id === p.pid) || { name: 'item' }).name + (p.paid ? ' (paid ' + inr(p.paid) + ')' : ''), p.total]), ...S.spay.filter(p => p.sid === s.id).map(p => [p.t, 'Paid via ' + p.method, -p.amt])].sort((a, b) => b[0] - a[0]);
+    return `<div class="row" style="flex-wrap:wrap"><div data-a="toggle" data-id="${s.id}" style="cursor:pointer;flex:1"><b>${esc(s.name)}</b><div class="lbl">${op ? 'Hide' : 'Show'} history</div></div><div style="text-align:right"><b class="${b > 0 ? 'r' : 'g'}">${inr(b)}</b><br>${b > 0 ? `<button type="button" class="btn sm" data-a="f" data-n="paySup" data-id="${s.id}">Pay</button>` : bg('Settled')}</div>${op ? `<div style="width:100%;font-size:13px">${h.map(l => `<div class="row"><span>${fmtD(l[0])} · ${esc(l[1])}</span><span>${l[2] < 0 ? '−' : ''}${inr(Math.abs(l[2]))}</span></div>`).join('') || '<div class="empty">No history.</div>'}</div>` : ''}</div>`;
+  }).join('') : '<div class="empty">No suppliers yet.</div>'}</div>`;
+}
+
+function reports() {
+  const T = L.today(), pmx = {};
+  T.sl.forEach(s => { const sp = saleSplits(s); [['Cash', sp.cash], ['UPI', sp.upi], ['Card', sp.card], ['Bank', sp.bank]].forEach(([k, val]) => { if (val > 0) pmx[k] = (pmx[k] || 0) + val; }); });
+  return `<div class="grid">${card('Sales today', inr(T.sales))}${card('Transactions', T.sl.length)}${card('Inventory value', inr(L.invVal()))}${card('Parchi records', String((S.parchiRecords || []).length))}</div>
+    <div class="card" style="margin-top:12px"><h3>Top products today</h3>${T.top.length ? T.top.map(t => `<div class="row"><span>${esc(t[0])}</span><b>${t[1]} sold</b></div>`).join('') : '<div class="empty">No sales yet today.</div>'}</div>
+    <div class="card"><h3>Payment methods today</h3>${Object.keys(pmx).length ? Object.entries(pmx).map(x => `<div class="row"><span>${x[0]}</span><b>${inr(x[1])}</b></div>`).join('') : '<div class="empty">No sales yet today.</div>'}</div>
+    <p class="lbl">Sales, stock and balances are calculated from records. Profit is an estimate (selling price minus purchase cost, minus expenses).</p>`;
+}
+
+function askV() { const Q = [['sold', 'How much did I sell today?'], ['restock', 'What should I restock?'], ['owes', 'Who owes me the most?'], ['top', 'Which product sold the most today?'], ['sup', 'How much do I owe suppliers?'], ['sum', 'Give me a summary of today']]; return `<div class="card">${ask.map(a => `<div class="bub q">${esc(a[0])}</div><div class="bub a">${esc(a[1])}</div>`).join('') || '<div class="empty">Tap a question. Answers come from your recorded data (not a general AI).</div>'}</div><div class="pills">${Q.map(q => `<button type="button" data-a="ask" data-k="${q[0]}" data-q="${esc(q[1])}">${q[1]}</button>`).join('')}</div>`; }
+function rank() { const rk = rankInfo(), p = rk.p, lv = rk.lv, nx = rk.nx; return `<div class="card hero"><div class="lbl">Real-time rank</div><div class="big">${lv}</div><div>${p} points</div></div><div class="card">${nx ? `<div class="lbl">${nx - p} points to ${nx === 100 ? 'Silver' : 'Gold'}</div><div class="bar"><i style="width:${Math.min(100, p / nx * 100)}%"></i></div>` : '<b>Top level reached.</b>'}<div class="row"><span>Recorded sales × 10</span><b>${S.sales.length * 10}</b></div><div class="row"><span>Products in stock × 3</span><b>${S.products.filter(x => x.stock > 0).length * 3}</b></div><div class="row"><span>Customers × 2</span><b>${S.customers.length * 2}</b></div><div class="row"><span>Suppliers × 2</span><b>${S.suppliers.length * 2}</b></div></div>`; }
+
 function set() {
   const langLabel = LANGUAGES[getCurrentLang()] || S.language || 'English';
   return `<div class="card">${fld('sn', 'Shop name', 'text', S.shop.name)}${fld('sp', 'Shop phone', 'tel', S.shop.phone)}<div class="lbl-row"><label for="th">Theme</label><div class="mystery-div" data-a="resetAll" title="⋯">⋯</div></div><select id="th">${[['auto', 'Match system'], ['light', 'Light'], ['dark', 'Dark']].map(([a, b]) => `<option value="${esc(a)}" ${a === S.theme ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select><div style="height:12px"></div><button type="button" class="btn full" data-a="saveSet">Save settings</button></div>
@@ -1753,17 +1804,59 @@ async function initCloud() {
     window.shotenLogout = async function () {
       if (auth.currentUser) { try { await setPresence(auth.currentUser, false); } catch (_) {} }
       localStorage.removeItem("shoten_offline_access");
-      try { await signOut(auth); window.location.replace("./shoten-login.html"); } catch (e) { console.error(e); alert("Logout failed."); }
+      try { await signOut(auth); window.location.replace("./shoten-login.html"); } catch (e) { console.error(e); alert("Logout failed. Please try again."); }
     };
 
     const cloudRef = user => doc(db, "shops", user.uid, "appData", "dashboard");
     const shopProfileRef = user => doc(db, "shops", user.uid);
+
+    function syncBackgroundGroupListeners(userUid, groups) {
+      const activeIds = new Set(groups.map(g => g.id));
+      for (const [gid, unsub] of RT.groupMsgUnsubs.entries()) {
+        if (!activeIds.has(gid)) { unsub(); RT.groupMsgUnsubs.delete(gid); RT.initializedGroups.delete(gid); }
+      }
+      groups.forEach(grp => {
+        if (RT.groupMsgUnsubs.has(grp.id)) return;
+        const unsub = onSnapshot(query(collection(db, "communityGroups", grp.id, "messages"), orderBy("createdAtMs", "desc"), limit(1)), mSnap => {
+          const isInitial = !RT.initializedGroups.has(grp.id);
+          if (isInitial) RT.initializedGroups.add(grp.id);
+          const batch = [];
+          mSnap.docChanges().forEach(c => { if (c.type === "added") batch.push({ id: c.doc.id, groupId: grp.id, groupName: grp.name || "Group", ...c.doc.data() }); });
+          if (batch.length) handleMessagesUpdate(batch, { isGroup: true, groupId: grp.id, groupName: grp.name || "Group", initial: isInitial });
+        }, err => console.warn("Background group listener error:", err));
+        RT.groupMsgUnsubs.set(grp.id, unsub);
+      });
+    }
+
+    function syncBackgroundDmListeners(userUid, users) {
+      const peers = (users || []).filter(u => u.uid && u.uid !== userUid);
+      const activeChatIds = new Set(peers.map(u => [userUid, u.uid].sort().join("_")));
+      for (const [cid, unsub] of RT.dmInboxUnsubs.entries()) {
+        if (!activeChatIds.has(cid)) { unsub(); RT.dmInboxUnsubs.delete(cid); RT.initializedDmChats.delete(cid); }
+      }
+      peers.forEach(peer => {
+        const chatId = [userUid, peer.uid].sort().join("_");
+        if (RT.dmInboxUnsubs.has(chatId)) return;
+        const unsub = onSnapshot(query(collection(db, "communityChats", chatId, "messages"), orderBy("createdAtMs", "desc"), limit(1)), dSnap => {
+          const isInitial = !RT.initializedDmChats.has(chatId);
+          if (isInitial) RT.initializedDmChats.add(chatId);
+          const batch = [];
+          dSnap.docChanges().forEach(c => { if (c.type === "added") { const m = c.doc.data() || {}; batch.push({ id: c.doc.id, senderId: m.senderId || peer.uid, senderName: m.senderName || peer.username || "User", text: m.text || "", createdAt: m.createdAtMs || Date.now() }); } });
+          if (batch.length) handleMessagesUpdate(batch, { isGroup: false, initial: isInitial });
+        }, () => {});
+        RT.dmInboxUnsubs.set(chatId, unsub);
+      });
+    }
 
     onAuthStateChanged(auth, async (user) => {
       clearTimeout(syncTimeout); showApp();
       if (!user) { if (navigator.onLine) { localStorage.removeItem("shoten_offline_access"); window.location.replace("./shoten-login.html"); } return; }
       RT.myUid = user.uid;
       localStorage.setItem("shoten_offline_access", "yes");
+
+      const urlP = new URLSearchParams(window.location.search);
+      if (urlP.get("peerUid") || urlP.get("groupId")) shotenOpenTargetChat({ peerUid: urlP.get("peerUid"), groupId: urlP.get("groupId") });
+
       try { await setPresence(user, true); } catch (e) { console.warn("Presence failed:", e); }
 
       if (!presenceBound) {
@@ -1780,9 +1873,11 @@ async function initCloud() {
 
       RT.unsubUsers?.();
       RT.unsubUsers = onSnapshot(collection(db, "users"), snap => {
-        RT.users = snap.docs.map(d => { const val = d.data() || {}; return { uid: val.uid || d.id, username: val.username || "Shoten User", photoURL: val.photoURL || "", searchName: (val.searchName || val.username || "").toLowerCase(), isOnline: !!val.isOnline }; });
+        const list = snap.docs.map(d => { const val = d.data() || {}; return { uid: val.uid || d.id, username: val.username || "Shoten User", photoURL: val.photoURL || "", searchName: (val.searchName || val.username || "").toLowerCase(), isOnline: !!val.isOnline }; });
+        RT.users = list;
+        syncBackgroundDmListeners(user.uid, list);
         if (RT.activePeer) {
-          const fresh = RT.users.find(u => u.uid === RT.activePeer.uid);
+          const fresh = list.find(u => u.uid === RT.activePeer.uid);
           if (fresh) { RT.activePeer.isOnline = !!fresh.isOnline; RT.activePeer.username = fresh.username; RT.activePeer.photoURL = fresh.photoURL || ""; renderPeerPresence(); }
         }
         renderSearchMatches();
@@ -1791,6 +1886,7 @@ async function initCloud() {
       RT.unsubGroups?.();
       RT.unsubGroups = onSnapshot(query(collection(db, "communityGroups"), where("memberUids", "array-contains", user.uid)), snap => {
         RT.sharedGroups = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+        syncBackgroundGroupListeners(user.uid, RT.sharedGroups);
         if (tab === "more" && sub === "comm" && commTab === "groups") render();
       });
 
@@ -1804,20 +1900,45 @@ async function initCloud() {
       });
 
       window.shotenDeclineSharedInvite = async inv => { try { await deleteDoc(doc(db, "groupInvites", inv.id)); } catch (_) { await setDoc(doc(db, "groupInvites", inv.id), { status: "declined" }, { merge: true }); } };
+
+      if (!inviteLinkHandled) {
+        inviteLinkHandled = true;
+        const params = new URLSearchParams(window.location.search);
+        const invGroupId = params.get("groupInvite"), invGroupName = params.get("groupName") || "Group";
+        if (invGroupId) {
+          window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+          setTimeout(() => {
+            modal("Join Group", `<p>You were invited to join <b>${esc(invGroupName)}</b> on Shoten.</p>`, "Join group", async () => {
+              const myName = getDisplayName();
+              await updateDoc(doc(db, "communityGroups", invGroupId), { memberUids: arrayUnion(user.uid), memberNames: arrayUnion(myName), updatedAt: Date.now() });
+              tab = "more"; sub = "comm"; commTab = "groups"; openGroupId = invGroupId;
+              if (window.shotenWatchGroupMsgs) window.shotenWatchGroupMsgs(invGroupId);
+              toast("Joined " + invGroupName + "!");
+            });
+          }, 600);
+        }
+      }
+
       window.shotenCreateSharedGroup = async grp => setDoc(doc(db, "communityGroups", grp.id), { ...grp, memberUids: [user.uid], adminUid: user.uid, updatedAt: Date.now() });
       window.shotenUpdateSharedGroup = async grp => setDoc(doc(db, "communityGroups", grp.id), { ...grp, updatedAt: Date.now() }, { merge: true });
       window.shotenSendSharedInvite = async (grp, inv) => {
         const fromName = getDisplayName();
         await setDoc(doc(db, "communityGroups", grp.id), { ...grp, memberUids: Array.from(new Set([...(grp.memberUids || []), user.uid])), adminUid: grp.adminUid || user.uid, updatedAt: Date.now() }, { merge: true });
-        if (inv.toUid) await setDoc(doc(db, "groupInvites", inv.id), { id: inv.id, groupId: grp.id, groupName: grp.name, fromUid: user.uid, fromName, toUid: inv.toUid, toName: inv.toShop, status: "pending", createdAtMs: Date.now() });
+        if (inv.toUid) {
+          await setDoc(doc(db, "groupInvites", inv.id), { id: inv.id, groupId: grp.id, groupName: grp.name, fromUid: user.uid, fromName, toUid: inv.toUid, toName: inv.toShop, status: "pending", createdAtMs: Date.now() });
+          toast("Saved invite for " + inv.toShop);
+        }
       };
       window.shotenAcceptSharedInvite = async inv => {
         const myName = getDisplayName();
         await setDoc(doc(db, "groupInvites", inv.id), { status: "accepted" }, { merge: true });
         const grpRef = doc(db, "communityGroups", inv.groupId), grpSnap = await getDoc(grpRef);
         const gData = grpSnap.exists() ? (grpSnap.data() || {}) : { id: inv.groupId, name: inv.groupName || "Group", adminUid: inv.fromUid || null, adminShop: inv.fromName || "Admin", invites: [], messages: [] };
-        const mergedGrp = normalizeGroup({ ...gData, id: inv.groupId, memberUids: Array.from(new Set([...(gData.memberUids || []), user.uid])), memberNames: Array.from(new Set([...(gData.memberNames || []), myName])), updatedAt: Date.now() });
+        const updatedInvites = (Array.isArray(gData.invites) ? gData.invites : []).map(x => x.id === inv.id ? { ...x, status: "accepted" } : x);
+        const mergedGrp = normalizeGroup({ ...gData, id: inv.groupId, memberUids: Array.from(new Set([...(gData.memberUids || []), user.uid])), memberNames: Array.from(new Set([...(gData.memberNames || []), myName])), invites: updatedInvites, updatedAt: Date.now() });
         await setDoc(grpRef, mergedGrp, { merge: true });
+        const idx = RT.sharedGroups.findIndex(g => g.id === mergedGrp.id);
+        if (idx === -1) RT.sharedGroups.push(mergedGrp); else RT.sharedGroups[idx] = mergedGrp;
       };
       window.shotenWatchGroupMsgs = groupId => {
         RT.unsubGroupMsgs?.();
@@ -1844,7 +1965,7 @@ async function initCloud() {
       };
       window.shotenWatchPeer = targetUid => {
         RT.unsubPeer?.(); RT.unsubMsgs?.();
-        RT.unsubPeer = onSnapshot(doc(db, "users", targetUid), snap => { if (snap.exists() && RT.activePeer?.uid === targetUid) { const d = snap.data() || {}; RT.activePeer.isOnline = !!d.isOnline; renderPeerPresence(); } });
+        RT.unsubPeer = onSnapshot(doc(db, "users", targetUid), snap => { if (snap.exists() && RT.activePeer?.uid === targetUid) { const d = snap.data() || {}; RT.activePeer.isOnline = !!d.isOnline; if (d.username) RT.activePeer.username = d.username; if (d.photoURL) RT.activePeer.photoURL = d.photoURL; renderPeerPresence(); } });
         const chatId = [user.uid, targetUid].sort().join("_");
         let first = true;
         RT.unsubMsgs = onSnapshot(query(collection(db, "communityChats", chatId, "messages"), orderBy("createdAtMs", "asc")), snap => {
@@ -1859,19 +1980,34 @@ async function initCloud() {
       };
       window.shotenSaveProfileLanguage = async lang => { try { await setDoc(shopProfileRef(user), { language: lang }, { merge: true }); } catch (_) {} };
 
-      window.shotenCloudSave = async data => setDoc(cloudRef(user), { data: sanitizeForCloud(data), updatedAt: Date.now() });
-      const snapshot = await getDoc(cloudRef(user));
-      if (snapshot.exists()) {
-        const cloudDoc = snapshot.data(), cloudData = cloudDoc.data;
-        const localTime = Number(localStorage.getItem("shoten_local_updated_at") || 0), cloudTime = Number(cloudDoc.updatedAt || 0);
-        if (cloudData && typeof cloudData === "object") {
-          if (localTime > cloudTime) await window.shotenCloudSave(window.shotenGetData());
-          else { window.shotenApplyCloudData(cloudData); localStorage.setItem(KEY, JSON.stringify(cloudData)); localStorage.setItem("shoten_local_updated_at", String(cloudTime)); await setPresence(user, true); }
+      try {
+        const profileSnap = await getDoc(shopProfileRef(user));
+        if (profileSnap.exists() && profileSnap.data().language) {
+          const current = window.shotenGetData();
+          const localTime = Number(localStorage.getItem("shoten_local_updated_at") || 0);
+          if (!localTime && current.language !== profileSnap.data().language) {
+            current.language = profileSnap.data().language;
+            window.shotenApplyCloudData(current);
+            localStorage.setItem(KEY, JSON.stringify(current));
+          }
         }
-      } else {
-        await window.shotenCloudSave(window.shotenGetData());
+        window.shotenCloudSave = async data => setDoc(cloudRef(user), { data: sanitizeForCloud(data), updatedAt: Date.now() });
+        const snapshot = await getDoc(cloudRef(user));
+        if (snapshot.exists()) {
+          const cloudDoc = snapshot.data(), cloudData = cloudDoc.data;
+          const localTime = Number(localStorage.getItem("shoten_local_updated_at") || 0), cloudTime = Number(cloudDoc.updatedAt || 0);
+          if (cloudData && typeof cloudData === "object") {
+            if (localTime > cloudTime) await window.shotenCloudSave(window.shotenGetData());
+            else { window.shotenApplyCloudData(cloudData); localStorage.setItem(KEY, JSON.stringify(cloudData)); localStorage.setItem("shoten_local_updated_at", String(cloudTime)); await setPresence(user, true); }
+          }
+        } else {
+          await window.shotenCloudSave(window.shotenGetData());
+        }
+        if (status) { status.textContent = t("Synced"); status.style.color = "#36B37E"; }
+      } catch (error) {
+        console.error("Cloud sync failed:", error);
+        if (status) { status.textContent = t("Offline — saved on this device"); status.style.color = "#DD5F2C"; }
       }
-      if (status) { status.textContent = t("Synced"); status.style.color = "#36B37E"; }
     });
   } catch (err) {
     clearTimeout(syncTimeout);
@@ -1893,7 +2029,7 @@ let deferredPrompt;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; });
 document.getElementById("installBtn")?.addEventListener("click", async () => {
   if (deferredPrompt) { deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice; if (outcome === "accepted") deferredPrompt = null; }
-  else modal("Download Shoten App", "<p><b>Android / Chrome:</b> Menu (⋮) → <b>Install app</b>.</p><p><b>iPhone / Safari:</b> Share → <b>Add to Home Screen</b>.</p>", "Got it", () => {});
+  else modal("Download Shoten App", "<p>To install Shoten on your device for quick offline access:</p><p><b>Android / Chrome:</b> Tap the browser menu (the three dots <b>⋮</b> at the top right) and select <b>\"Install app\"</b> or <b>\"Add to Home screen\"</b>.</p><p><b>iPhone / Safari:</b> Tap the Share button and select <b>\"Add to Home Screen\"</b>.</p>", "Got it", () => {});
 });
 </script>
 </body></html>
