@@ -125,8 +125,11 @@ nav button.on{color:var(--or);font-weight:600}nav svg{width:24px;height:24px;fil
 .tool-strip{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .scan-video-wrap{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000;margin:10px 0}
 .scan-video-wrap video{width:100%;max-height:240px;object-fit:cover;display:block}
-.ocr-line-row{display:grid;grid-template-columns:1.5fr .7fr .8fr auto;gap:6px;align-items:center;margin-bottom:8px}
+.ocr-line-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.ocr-line-card.missing{border-color:var(--rust);background:#b23a260d}
+.ocr-line-row{display:grid;grid-template-columns:1.5fr .7fr .8fr auto;gap:6px;align-items:center}
 .ocr-line-row input{min-height:40px;padding:6px 8px;font-size:13px}
+.ocr-line-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:12px}
 .parchi-photo-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .parchi-thumb{width:100%;max-height:210px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:var(--card);margin-top:8px;display:none}
 .parchi-thumb.on{display:block}
@@ -810,6 +813,33 @@ function stopCameraScanner() {
   if (scanStream) { scanStream.getTracks().forEach(tr => tr.stop()); scanStream = null; }
 }
 
+function recordDirectBarcodeSale(prod, qty = 1) {
+  const q = Math.max(1, +qty || 1);
+  if (!prod) return { err: 'Product not found.' };
+  if ((+prod.stock || 0) < q) return { err: `Only ${prod.stock || 0} ${prod.name} in stock.` };
+  const price = +prod.price || 0;
+  const cost = +prod.cost || 0;
+  const total = q * price;
+  prod.stock = (+prod.stock || 0) - q;
+  S.sales.push({
+    id: uid(), t: Date.now(),
+    items: [{ pid: prod.id, name: prod.name, qty: q, price, cost }],
+    total, method: 'Cash',
+    splits: { cash: total, upi: 0, card: 0, bank: 0, udhaar: 0 },
+    cid: null, source: 'parchi_barcode'
+  });
+  if (!Array.isArray(S.parchiRecords)) S.parchiRecords = [];
+  S.parchiRecords.unshift({
+    id: uid(), t: Date.now(), mode: 'barcode_sale',
+    note: `Barcode sale: ${prod.name}`,
+    rawText: `Barcode ${prod.barcode || prod.id} · ${prod.name} × ${q}`,
+    items: [{ name: prod.name, qty: q, rate: price, productId: prod.id, matched: true }],
+    total, photoDataUrl: ''
+  });
+  if (S.parchiRecords.length > 60) S.parchiRecords = S.parchiRecords.slice(0, 60);
+  return { total };
+}
+
 const ShotenBarcode = {
   findByCode(code) {
     const clean = String(code || '').trim().toLowerCase();
@@ -835,23 +865,17 @@ const ShotenBarcode = {
     lastScanCode = clean; lastScanAt = now;
     const prod = ShotenBarcode.findByCode(clean);
     if (!prod) {
-      modal('Link Barcode · ' + clean,
-        `<p class="lbl">Barcode not linked yet. Link to an existing product or create a new one.</p>`
+      modal('Not in Your Stock · ' + clean,
+        `<p class="lbl">This barcode is not in your main stock yet. Link it or add it to stock.</p>`
         + sel('bc_exist', 'Link existing product', [['', '— Create new product —'], ...S.products.map(p => [p.id, p.name + ' (' + p.stock + ' in stock)'])], '')
-        + `<div id="bc_new_fields">${fld('bc_name', 'New product name')}${fld('bc_cost', 'Purchase price (₹)', 'number', '0', 'min=0 step=any inputmode=decimal')}${fld('bc_price', 'Selling price (₹)', 'number', '', 'min=0 step=any inputmode=decimal')}</div>`
-        + fld('bc_qty', mode === 'stock' ? 'Stock quantity to add' : 'Opening stock', 'number', '1', 'min=0 step=any inputmode=decimal'),
-        'Save & Apply', () => {
+        + `<div id="bc_new_fields">${fld('bc_name', 'Product name (e.g. R.D. Sharma)')}${fld('bc_cost', 'Purchase cost (₹)', 'number', '0', 'min=0 step=any inputmode=decimal')}${fld('bc_price', 'Selling price (₹)', 'number', '', 'min=0 step=any inputmode=decimal')}</div>`
+        + fld('bc_qty', mode === 'stock' ? 'Stock quantity to add' : 'Stock quantity', 'number', '1', 'min=0 step=any inputmode=decimal'),
+        'Save to Stock', () => {
           const existId = v('bc_exist'), qty = Math.max(0, num(v('bc_qty')) || 0);
           let target = null;
-          if (existId) { target = S.products.find(p => p.id === existId); if (!target) return 'Product not found.'; target.barcode = clean; if (mode === 'stock' && qty > 0) target.stock = (+target.stock || 0) + qty; }
+          if (existId) { target = S.products.find(p => p.id === existId); if (!target) return 'Product not found.'; target.barcode = clean; if (qty > 0) target.stock = (+target.stock || 0) + qty; }
           else { const resObj = ShotenBarcode.linkOrCreate(clean, v('bc_name'), num(v('bc_cost')), num(v('bc_price')), mode === 'stock' ? qty : Math.max(qty, 1)); if (resObj.err) return resObj.err; target = resObj.product; }
-          if (mode === 'sell') {
-            if (target.stock <= 0) return 'Product is out of stock.';
-            const existingCart = cart.find(x => x.pid === target.id);
-            if (existingCart) existingCart.qty = Math.min(target.stock, existingCart.qty + 1);
-            else cart.push({ pid: target.id, name: target.name, qty: 1, price: target.price, cost: target.cost });
-            toast('Linked & added ' + target.name + ' to bill');
-          } else toast('Linked & stocked ' + target.name);
+          toast('Saved ' + target.name + ' to main stock');
         }
       );
       const selEl = $('#bc_exist');
@@ -860,21 +884,40 @@ const ShotenBarcode = {
     }
     if (mode === 'stock') {
       prod.stock = (+prod.stock || 0) + 1; save(); render(); toast('Stock-in: +1 ' + prod.name + ' (now ' + prod.stock + ')');
-    } else {
-      if (prod.stock <= 0) return toast(prod.name + ' is out of stock');
-      const item = cart.find(x => x.pid === prod.id);
-      if (item) { if (item.qty + 1 > prod.stock) return toast('Only ' + prod.stock + ' ' + prod.name + ' in stock'); item.qty += 1; }
-      else cart.push({ pid: prod.id, name: prod.name, qty: 1, price: prod.price, cost: prod.cost });
-      save(); render(); toast('Scanned: ' + prod.name + ' added to bill');
+      return;
+    }
+    // Unified main-parchi barcode sale confirmation (no occasion field required)
+    modal('Did you want to do a sale?',
+      `<div class="card" style="margin-top:8px"><div class="row"><div><b>${esc(prod.name)}</b><div class="lbl">Barcode ${esc(clean)} · ${esc(prod.stock)} in stock</div></div><b>${inr(prod.price)}</b></div></div>`
+      + fld('bc_sale_qty', 'Quantity to sell', 'number', '1', 'min=1 step=any inputmode=numeric'),
+      'Yes, Record Sale', () => {
+        const q = Math.max(1, num(v('bc_sale_qty')) || 1);
+        const resSale = recordDirectBarcodeSale(prod, q);
+        if (resSale.err) return resSale.err;
+        toast(`Sold ${q} × ${prod.name} (${inr(resSale.total)})`);
+      },
+      { cancelLabel: 'No, Add to Bill' }
+    );
+    const mxBtn = $('#mx');
+    if (mxBtn) {
+      mxBtn.onclick = () => {
+        stopCameraScanner();
+        $('#modal').classList.remove('on');
+        if (prod.stock <= 0) return toast(prod.name + ' is out of stock');
+        const item = cart.find(x => x.pid === prod.id);
+        if (item) { if (item.qty + 1 > prod.stock) return toast('Only ' + prod.stock + ' in stock'); item.qty += 1; }
+        else cart.push({ pid: prod.id, name: prod.name, qty: 1, price: prod.price, cost: prod.cost });
+        tab = 'bill'; save(); render(); toast('Added ' + prod.name + ' to bill');
+      };
     }
   },
   openScannerModal(mode = 'sell') {
     const hasDetector = ('BarcodeDetector' in window);
     modal(mode === 'stock' ? 'Barcode Stock-In' : 'QR / Barcode Scan',
-      `<p class="lbl">Scan with a USB/Bluetooth barcode scanner, enter code manually, or use camera${hasDetector ? '' : ' (manual/USB fallback active)'}.</p>`
+      `<p class="lbl">Scan a saved barcode inside Parchi to confirm a direct sale from main stock.</p>`
       + fld('bc_manual', 'Barcode / QR code', 'text', '', 'placeholder="Scan or type barcode..." autocomplete="off"')
       + (hasDetector ? `<div class="scan-video-wrap"><video id="bcVideo" playsinline muted autoplay></video></div>` : '')
-      + `<div class="tool-strip"><button type="button" class="btn sec sm" id="bcSubmitBtn">Apply Code</button>${hasDetector ? `<button type="button" class="btn sec sm" id="bcCamBtn">Start Camera</button>` : ''}</div>`,
+      + `<div class="tool-strip"><button type="button" class="btn sec sm" id="bcSubmitBtn">Check Barcode</button>${hasDetector ? `<button type="button" class="btn sec sm" id="bcCamBtn">Start Camera</button>` : ''}</div>`,
       'Close', () => null, { hideOk: true, cancelLabel: 'Done' }
     );
     const inp = $('#bc_manual');
@@ -947,41 +990,136 @@ function compressParchiImage(file, maxDim = 1024, quality = 0.72) {
   });
 }
 
+function findStockMatch(rawName) {
+  const clean = String(rawName || '').trim().toLowerCase();
+  if (!clean || clean.length < 2) return null;
+  const exactBarcode = S.products.find(p => p.barcode && String(p.barcode).trim().toLowerCase() === clean);
+  if (exactBarcode) return exactBarcode;
+  const exactName = S.products.find(p => String(p.name || '').trim().toLowerCase() === clean);
+  if (exactName) return exactName;
+  const tokens = clean.split(/[^a-z0-9]+/).filter(w => w.length >= 2);
+  if (!tokens.length) return null;
+  return S.products.find(p => {
+    const pName = String(p.name || '').toLowerCase();
+    return tokens.every(tok => pName.includes(tok)) || pName.includes(clean);
+  }) || null;
+}
+
 const ShotenParchiOCR = {
+  sanitizeLine(line) {
+    return String(line || '')
+      .replace(/[=;|\\¥~^<>]+/g, ' ')
+      .replace(/[-–—]{2,}/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  },
   parseLines(rawText) {
-    const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const lines = String(rawText || '').split(/\r?\n/).map(ShotenParchiOCR.sanitizeLine).filter(Boolean);
     const parsed = [];
     for (const line of lines) {
+      const letters = (line.match(/[a-zA-Z0-9]/g) || []).length;
+      if (letters < 2) continue;
       const match = line.match(/^(.+?)\s+(?:x|\*|qty\s*)?(\d+(?:\.\d+)?)\s*[@x-]?\s*₹?\s*(\d+(?:\.\d+)?)?$/i) || line.match(/^(.+?)\s+₹?\s*(\d+(?:\.\d+)?)$/);
+      let name = line, qty = 1, rate = 0;
       if (match) {
-        const name = match[1].replace(/[-–:]+$/, '').trim();
-        const qty = match[3] ? Math.max(1, parseFloat(match[2]) || 1) : 1;
-        const rate = match[3] ? (parseFloat(match[3]) || 0) : (parseFloat(match[2]) || 0);
-        if (name.length >= 2) parsed.push({ name, qty, rate });
+        name = match[1].replace(/[-–:]+$/, '').trim();
+        qty = match[3] ? Math.max(1, parseFloat(match[2]) || 1) : 1;
+        rate = match[3] ? (parseFloat(match[3]) || 0) : (parseFloat(match[2]) || 0);
       }
+      const prod = findStockMatch(name);
+      parsed.push({
+        name: prod ? prod.name : name.slice(0, 40),
+        qty,
+        rate: prod ? (+prod.price || 0) : rate,
+        matchedProduct: prod || null
+      });
     }
-    if (!parsed.length && lines.length) parsed.push({ name: lines[0].slice(0, 40), qty: 1, rate: 0 });
     return parsed;
   },
   openModal() {
-    modal('Parchi (Paper Note)',
-      `<p class="lbl">Click photo of your handwritten paper note, enter what was sold (e.g. Flower 5 x 100), and save to Shoten.</p>`
+    modal('Parchi (Main Stock System)',
+      `<p class="lbl">Scan a barcode to sell directly, or snap/enter a slip (e.g. rice 2, wheat 3). Prices come from your main stock.</p>`
+      + `<div class="tool-strip"><button type="button" class="btn sec sm" id="ocrScanBarcodeBtn">Scan Barcode (Sale)</button></div>`
       + `<label for="ocrFile">Photo of parchi</label><input id="ocrFile" type="file" accept="image/*" style="display:none"><input id="ocrCamera" type="file" accept="image/*" capture="environment" style="display:none">`
       + `<div class="parchi-photo-bar"><button type="button" class="btn sm" id="ocrTakePhotoBtn">Take Photo</button><button type="button" class="btn sec sm" id="ocrChooseFileBtn">Choose file</button><button type="button" class="btn sec sm" id="ocrClearPhotoBtn" style="display:none">Remove photo</button></div>`
       + `<img id="ocrPreview" class="parchi-thumb" alt="Parchi preview"><div id="ocrStatus" class="lbl" style="margin-top:6px;color:var(--or)"></div>`
-      + `<label for="ocrRaw">Paper note items & amounts</label><textarea id="ocrRaw" placeholder="e.g. Flower 5 x 100&#10;Sugar 2 x 45&#10;Ramesh 350"></textarea>`
-      + `<div class="tool-strip" style="margin-top:8px"><button type="button" class="btn sec sm" id="ocrParseBtn">Parse Lines</button></div><div id="ocrRows"></div>`
-      + fld('ocrNote', 'Note / party / reference', '', '', 'placeholder="e.g. Sold in cash, wedding order"')
+      + `<label for="ocrRaw">Slip lines (item & qty)</label><textarea id="ocrRaw" placeholder="e.g. Rice 2&#10;Wheat 3&#10;R.D. Sharma 1"></textarea>`
+      + `<div class="tool-strip" style="margin-top:8px"><button type="button" class="btn sec sm" id="ocrParseBtn">Match Main Stock</button></div>`
+      + `<div id="ocrRows"></div>`
+      + `<div id="ocrStockSummary" class="card" style="display:none;margin-top:8px"></div>`
+      + fld('ocrNote', 'Occasion / note (optional, for slips like wedding/shadi)', '', '', 'placeholder="e.g. wedding, shadi, party"')
       + `<div class="grid" style="margin-top:10px"><button type="button" class="btn" id="ocrSaveSale">Save to Sales</button><button type="button" class="btn sec" id="ocrSaveRecord">Save Parchi Only</button></div>`,
       'Close', () => null, { hideOk: true, cancelLabel: 'Close' }
     );
-    const fileEl = $('#ocrFile'), camEl = $('#ocrCamera'), previewEl = $('#ocrPreview'), rawEl = $('#ocrRaw'), statusEl = $('#ocrStatus'), rowsEl = $('#ocrRows'), clearBtn = $('#ocrClearPhotoBtn');
+    const fileEl = $('#ocrFile'), camEl = $('#ocrCamera'), previewEl = $('#ocrPreview'), rawEl = $('#ocrRaw'), statusEl = $('#ocrStatus'), rowsEl = $('#ocrRows'), sumEl = $('#ocrStockSummary'), clearBtn = $('#ocrClearPhotoBtn'), saveSaleBtn = $('#ocrSaveSale');
     let photoDataUrl = null;
-    const renderRows = items => {
-      rowsEl.innerHTML = items.map((it, idx) => `<div class="ocr-line-row" data-ocr-idx="${idx}"><input class="ocr-name" value="${esc(it.name)}" placeholder="Item / note"><input class="ocr-qty" type="number" min="0" step="any" value="${it.qty}" placeholder="Qty"><input class="ocr-rate" type="number" min="0" step="any" value="${it.rate}" placeholder="₹"><button type="button" class="btn sec sm ocr-del" aria-label="Remove">✕</button></div>`).join('');
-      rowsEl.querySelectorAll('.ocr-del').forEach(btn => { btn.onclick = () => btn.closest('.ocr-line-row').remove(); });
+
+    const updateSummary = () => {
+      const cards = Array.from(rowsEl.querySelectorAll('.ocr-line-card'));
+      if (!cards.length) { sumEl.style.display = 'none'; saveSaleBtn.disabled = false; return; }
+      let total = 0, missingCount = 0;
+      cards.forEach(c => {
+        const q = Math.max(0, num(c.querySelector('.ocr-qty')?.value) || 0);
+        const r = Math.max(0, num(c.querySelector('.ocr-rate')?.value) || 0);
+        const isMissing = c.classList.contains('missing');
+        if (isMissing) missingCount += 1;
+        else total += q * r;
+      });
+      sumEl.style.display = 'block';
+      sumEl.innerHTML = `<div class="row"><b>Calculated Stock Total</b><b>${inr(total)}</b></div>${missingCount ? `<div class="err" style="margin:4px 0 0">${missingCount} item(s) not in your stock — please add them before saving to sales.</div>` : `<div class="lbl g" style="margin-top:4px">All items matched in main stock</div>`}`;
+      saveSaleBtn.disabled = missingCount > 0;
     };
-    const collectRows = () => Array.from(rowsEl.querySelectorAll('.ocr-line-row')).map(row => ({ name: (row.querySelector('.ocr-name')?.value || '').trim(), qty: Math.max(0, num(row.querySelector('.ocr-qty')?.value) || 0), rate: Math.max(0, num(row.querySelector('.ocr-rate')?.value) || 0) })).filter(x => x.name);
+
+    const renderRows = items => {
+      rowsEl.innerHTML = items.map((it, idx) => {
+        const prod = it.matchedProduct || findStockMatch(it.name);
+        const rate = prod ? (+prod.price || 0) : (it.rate || 0);
+        const missing = !prod;
+        return `<div class="ocr-line-card ${missing ? 'missing' : ''}" data-ocr-idx="${idx}">
+          <div class="ocr-line-row">
+            <input class="ocr-name" value="${esc(prod ? prod.name : it.name)}" placeholder="Item name">
+            <input class="ocr-qty" type="number" min="0" step="any" value="${it.qty}" placeholder="Qty">
+            <input class="ocr-rate" type="number" min="0" step="any" value="${rate}" placeholder="₹" ${prod ? 'readonly' : ''}>
+            <button type="button" class="btn sec sm ocr-del" aria-label="Remove">✕</button>
+          </div>
+          <div class="ocr-line-meta">
+            ${prod ? `<span class="badge">In stock: ${esc(prod.stock)} · ${inr(prod.price)}</span>` : `<span class="badge b">Not in your stock — please add it</span><button type="button" class="btn sm ocr-add-stock">+ Add to Stock</button>`}
+          </div>
+        </div>`;
+      }).join('');
+
+      rowsEl.querySelectorAll('.ocr-del').forEach(btn => {
+        btn.onclick = () => { btn.closest('.ocr-line-card').remove(); updateSummary(); };
+      });
+      rowsEl.querySelectorAll('.ocr-qty').forEach(inp => { inp.oninput = updateSummary; });
+      rowsEl.querySelectorAll('.ocr-add-stock').forEach(btn => {
+        btn.onclick = () => {
+          const cardEl = btn.closest('.ocr-line-card');
+          const nameVal = (cardEl?.querySelector('.ocr-name')?.value || '').trim();
+          const qtyVal = Math.max(1, num(cardEl?.querySelector('.ocr-qty')?.value) || 1);
+          const rateVal = Math.max(0, num(cardEl?.querySelector('.ocr-rate')?.value) || 0);
+          const newName = prompt('Product name to add to main stock:', nameVal) || nameVal;
+          const sellPrice = parseFloat(prompt('Selling price (₹) for ' + newName + ':', String(rateVal || 100)) || '0');
+          if (!newName.trim() || !(sellPrice > 0)) return toast('Enter name and selling price');
+          const prod = { id: uid(), name: newName.trim(), barcode: '', cost: 0, price: sellPrice, stock: Math.max(qtyVal, 5), min: 5 };
+          S.products.push(prod);
+          save();
+          const current = collectRows();
+          renderRows(current);
+          toast('Added ' + prod.name + ' to main stock');
+        };
+      });
+      updateSummary();
+    };
+
+    const collectRows = () => Array.from(rowsEl.querySelectorAll('.ocr-line-card')).map(cardEl => {
+      const name = (cardEl.querySelector('.ocr-name')?.value || '').trim();
+      const qty = Math.max(0, num(cardEl.querySelector('.ocr-qty')?.value) || 0);
+      const rate = Math.max(0, num(cardEl.querySelector('.ocr-rate')?.value) || 0);
+      const prod = findStockMatch(name);
+      return { name, qty, rate: prod ? (+prod.price || 0) : rate, matchedProduct: prod };
+    }).filter(x => x.name);
+
     const handleImage = async file => {
       if (!file) return;
       try { photoDataUrl = await compressParchiImage(file, 1024, 0.72); previewEl.src = photoDataUrl; previewEl.classList.add('on'); clearBtn.style.display = ''; } catch (_) { photoDataUrl = null; }
@@ -989,34 +1127,61 @@ const ShotenParchiOCR = {
       try {
         const Tess = await loadTesseract(); statusEl.textContent = 'Reading parchi text...';
         const { data } = await Tess.recognize(file, 'eng');
-        rawEl.value = (data && data.text || '').trim(); renderRows(ShotenParchiOCR.parseLines(rawEl.value));
-        statusEl.textContent = 'Done — review or edit item, qty & price before saving.';
-      } catch (err) { statusEl.textContent = 'OCR unavailable — photo kept; type or edit items manually.'; }
+        rawEl.value = (data && data.text || '').trim();
+        renderRows(ShotenParchiOCR.parseLines(rawEl.value));
+        statusEl.textContent = 'Matched against your main stock.';
+      } catch (err) { statusEl.textContent = 'OCR unavailable — photo kept; type or parse items manually.'; }
     };
+
+    $('#ocrScanBarcodeBtn').onclick = () => { stopCameraScanner(); $('#modal').classList.remove('on'); ShotenBarcode.openScannerModal('sell'); };
     $('#ocrTakePhotoBtn').onclick = () => camEl.click();
     $('#ocrChooseFileBtn').onclick = () => fileEl.click();
     clearBtn.onclick = () => { photoDataUrl = null; fileEl.value = ''; camEl.value = ''; previewEl.src = ''; previewEl.classList.remove('on'); clearBtn.style.display = 'none'; };
     fileEl.onchange = () => handleImage(fileEl.files && fileEl.files[0]);
     camEl.onchange = () => handleImage(camEl.files && camEl.files[0]);
-    $('#ocrParseBtn').onclick = () => { const items = ShotenParchiOCR.parseLines(rawEl.value); renderRows(items); toast(items.length + ' line(s) parsed'); };
+    $('#ocrParseBtn').onclick = () => {
+      const items = ShotenParchiOCR.parseLines(rawEl.value);
+      renderRows(items);
+      toast(items.length + ' line(s) checked against stock');
+    };
+
     const persistParchiRecord = (mode, items, rawText, note) => {
       if (!Array.isArray(S.parchiRecords)) S.parchiRecords = [];
       const total = items.reduce((sum, it) => sum + ((it.qty || 1) * (it.rate || 0)), 0);
       S.parchiRecords.unshift({ id: uid(), t: Date.now(), mode, note: note.trim(), rawText: rawText.trim(), items, total, photoDataUrl: photoDataUrl || '' });
       if (S.parchiRecords.length > 60) S.parchiRecords = S.parchiRecords.slice(0, 60);
     };
+
     $('#ocrSaveSale').onclick = () => {
-      let items = collectRows(); if (!items.length && rawEl.value.trim()) items = ShotenParchiOCR.parseLines(rawEl.value);
-      if (!items.length && !photoDataUrl) return toast('Take a photo or enter parchi details first');
-      const note = v('ocrNote').trim(), total = items.reduce((sum, it) => sum + ((it.qty || 1) * (it.rate || 0)), 0);
-      if (total > 0) S.sales.push({ id: uid(), t: Date.now(), items: items.map(it => ({ pid: null, name: it.name, qty: it.qty || 1, price: it.rate || 0, cost: 0 })), total, method: 'Cash', splits: { cash: total, upi: 0, card: 0, bank: 0, udhaar: 0 }, cid: null, note });
-      persistParchiRecord('sale', items, rawEl.value, note); save(); $('#modal').classList.remove('on'); render(); toast('Parchi saved to sales & database (' + inr(total) + ')');
+      let items = collectRows();
+      if (!items.length && rawEl.value.trim()) items = ShotenParchiOCR.parseLines(rawEl.value);
+      if (!items.length) return toast('Parse or enter items from your main stock first');
+      const missing = items.filter(it => !it.matchedProduct);
+      if (missing.length) return toast('Some items are not in your stock — please add them first');
+      for (const it of items) {
+        if ((+it.matchedProduct.stock || 0) < (it.qty || 1)) return toast(`Not enough stock for ${it.matchedProduct.name} (${it.matchedProduct.stock} left)`);
+      }
+      const note = v('ocrNote').trim();
+      const total = items.reduce((sum, it) => sum + ((it.qty || 1) * (+it.matchedProduct.price || 0)), 0);
+      items.forEach(it => { it.matchedProduct.stock = (+it.matchedProduct.stock || 0) - (it.qty || 1); });
+      S.sales.push({
+        id: uid(), t: Date.now(),
+        items: items.map(it => ({ pid: it.matchedProduct.id, name: it.matchedProduct.name, qty: it.qty || 1, price: +it.matchedProduct.price || 0, cost: +it.matchedProduct.cost || 0 })),
+        total, method: 'Cash', splits: { cash: total, upi: 0, card: 0, bank: 0, udhaar: 0 }, cid: null, note
+      });
+      persistParchiRecord('sale', items, rawEl.value, note);
+      save(); $('#modal').classList.remove('on'); render();
+      toast('Sale recorded from main stock (' + inr(total) + ')');
     };
+
     $('#ocrSaveRecord').onclick = () => {
-      let items = collectRows(); if (!items.length && rawEl.value.trim()) items = ShotenParchiOCR.parseLines(rawEl.value);
+      let items = collectRows();
+      if (!items.length && rawEl.value.trim()) items = ShotenParchiOCR.parseLines(rawEl.value);
       const note = v('ocrNote').trim();
       if (!items.length && !rawEl.value.trim() && !photoDataUrl) return toast('Take a photo or enter parchi details first');
-      persistParchiRecord('record', items, rawEl.value, note); save(); $('#modal').classList.remove('on'); render(); toast('Parchi photo & details saved');
+      persistParchiRecord('record', items, rawEl.value, note);
+      save(); $('#modal').classList.remove('on'); render();
+      toast('Parchi saved');
     };
   },
   openRecordModal(id) {
@@ -1254,7 +1419,7 @@ Object.assign(act, {
   sub(d) { sub = d.s || null; render(); },
   setStockFilter(d) { stockFilter = d.f || 'all'; render(); },
   openCommTool() { tab = 'more'; sub = 'comm'; commTab = 'chats'; chatWith = null; openGroupId = null; removeMemberMode = false; RT.unreadAlerts = 0; updateInboxBadge(); render(); },
-  openCameraMenu() { modal('Camera Tools', `<div style="display:grid;gap:10px;margin-top:6px"><button type="button" class="btn full" data-a="camPickBarcode">QR / Barcode Scan</button><button type="button" class="btn sec full" data-a="camPickParchi">Parchi (Paper Note)</button></div>`, '', () => {}, { hideOk: true, cancelLabel: 'Cancel' }); },
+  openCameraMenu() { modal('Camera Tools', `<div style="display:grid;gap:10px;margin-top:6px"><button type="button" class="btn full" data-a="camPickBarcode">QR / Barcode Scan (Sale)</button><button type="button" class="btn sec full" data-a="camPickParchi">Parchi (Main Stock Slip)</button></div>`, '', () => {}, { hideOk: true, cancelLabel: 'Cancel' }); },
   camPickBarcode() { $('#modal').classList.remove('on'); ShotenBarcode.openScannerModal('sell'); },
   camPickParchi() { $('#modal').classList.remove('on'); ShotenParchiOCR.openModal(); },
   openBarcodeSell() { ShotenBarcode.openScannerModal('sell'); },
